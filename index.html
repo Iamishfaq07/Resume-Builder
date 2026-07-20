@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ResumeForge — Free Resume Builder</title>
-<meta name="description" content="Free resume builder with professional templates. Live preview, autosave, and download as PDF or DOCX. No sign-up, no watermark.">
+<meta name="description" content="Free resume builder with 10+ professional templates including FAANG-friendly. Upload an existing resume to auto-fill, live preview, download as PDF or DOCX. No sign-up.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/templates.css">
@@ -14,7 +14,12 @@
 <header class="topbar">
   <div class="brand">📄 <strong>ResumeForge</strong> <span class="tag">free forever</span></div>
   <div class="topbar-actions">
-    <button id="btn-import" class="btn ghost" title="Load a previously saved .json file">Import</button>
+    <div class="resumes-menu">
+      <button id="btn-resumes" class="btn ghost" title="Switch between saved resumes">📚 <span id="resume-current">My Resume</span> ▾</button>
+      <div id="resumes-dropdown" class="dropdown" hidden></div>
+    </div>
+    <button id="btn-upload" class="btn ghost" title="Upload an existing resume to auto-fill">⬆ Upload resume</button>
+    <button id="btn-import" class="btn ghost" title="Load a .json backup">Import</button>
     <button id="btn-export-json" class="btn ghost" title="Save your data as a .json file">Backup</button>
     <button id="btn-clear" class="btn ghost danger" title="Erase all data">Clear</button>
     <button id="btn-docx" class="btn secondary">⬇ DOCX</button>
@@ -49,6 +54,16 @@
           <option value="large">Large</option>
         </select>
       </div>
+      <div class="style-row">
+        <label><input type="checkbox" id="show-photo"> Show profile photo</label>
+        <label id="photo-picker" hidden><input type="file" id="photo-file" accept="image/*" hidden><button type="button" class="btn ghost" id="btn-photo-choose">Choose photo…</button></label>
+        <button type="button" class="btn ghost" id="btn-photo-clear" hidden>Remove</button>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="ats">
+      <h2 class="panel-title">✅ ATS check <small id="ats-score" class="ats-score">—</small></h2>
+      <ul id="ats-list" class="ats-list"></ul>
     </div>
 
     <div class="panel" data-panel="personal">
@@ -67,25 +82,25 @@
     </div>
 
     <div class="panel" data-panel="experience">
-      <h2 class="panel-title">💼 Work Experience</h2>
+      <h2 class="panel-title">💼 Work Experience <label class="hide-toggle"><input type="checkbox" data-hide="experience" checked> show</label></h2>
       <div id="list-experience" class="entry-list"></div>
       <button class="btn add" data-add="experience">+ Add experience</button>
     </div>
 
     <div class="panel" data-panel="education">
-      <h2 class="panel-title">🎓 Education</h2>
+      <h2 class="panel-title">🎓 Education <label class="hide-toggle"><input type="checkbox" data-hide="education" checked> show</label></h2>
       <div id="list-education" class="entry-list"></div>
       <button class="btn add" data-add="education">+ Add education</button>
     </div>
 
     <div class="panel" data-panel="projects">
-      <h2 class="panel-title">🚀 Projects</h2>
+      <h2 class="panel-title">🚀 Projects <label class="hide-toggle"><input type="checkbox" data-hide="projects" checked> show</label></h2>
       <div id="list-projects" class="entry-list"></div>
       <button class="btn add" data-add="projects">+ Add project</button>
     </div>
 
     <div class="panel" data-panel="certifications">
-      <h2 class="panel-title">📜 Certifications</h2>
+      <h2 class="panel-title">📜 Certifications <label class="hide-toggle"><input type="checkbox" data-hide="certifications" checked> show</label></h2>
       <div id="list-certifications" class="entry-list"></div>
       <button class="btn add" data-add="certifications">+ Add certification</button>
     </div>
@@ -126,8 +141,33 @@
 </main>
 
 <input type="file" id="import-file" accept="application/json" hidden>
+<input type="file" id="upload-file" accept=".pdf,.docx,.txt" hidden>
 
+<!-- Upload modal -->
+<div id="upload-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong>⬆ Import an existing resume</strong>
+      <button class="btn ghost" id="btn-upload-close">✕</button>
+    </div>
+    <div id="upload-body" class="modal-body">
+      <div class="drop-zone" id="drop-zone">
+        <div class="drop-icon">📥</div>
+        <p><strong>Drop a resume here</strong>, or <a href="#" id="btn-pick-file">choose a file</a></p>
+        <p class="muted">PDF, DOCX, or TXT — parsed entirely in your browser. Nothing uploaded.</p>
+      </div>
+      <p class="muted small">We do our best to read your existing resume, but you'll usually want to review and tidy the parsed sections before downloading.</p>
+    </div>
+    <div id="upload-progress" class="modal-body" hidden>
+      <p>⏳ Reading your resume…</p>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/pdf.min.js" defer></script>
+<script src="vendor/mammoth.browser.min.js" defer></script>
 <script src="vendor/docx.umd.js" defer></script>
+<script src="js/resume-parser.js" defer></script>
 <script src="js/docx-export.js" defer></script>
 <script src="js/app.js" defer></script>
 </body>

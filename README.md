@@ -3,62 +3,82 @@
 A completely free, no-sign-up resume builder that runs entirely in your browser.
 No server, no accounts, no watermarks — your data never leaves your computer.
 
+**👉 Live site:** https://iamishfaq07.github.io/Resume-Builder/  *(enable Pages once — see below)*
+
 ## ✨ Features
 
-- **6 professional templates** — Modern, Classic, Sidebar, Minimal, Elegant, Bold
-- **Live preview** — see your resume update as you type, with zoom controls
-- **Customizable style** — accent colors (6 presets + custom picker), 3 font styles, 3 text sizes
-- **All the sections you need** — personal info, summary, work experience, education,
-  projects, certifications, skills, languages, interests
-- **Reorder & manage entries** — move experience/education items up and down, delete with one click
+- **12 professional templates** — Modern, **FAANG** (Deedy-style, ATS-friendly), Classic,
+  Sidebar, Minimal, Elegant, Bold, **Executive**, **Creative**, **Tech (Dark)**,
+  **Compact** (two-column), **Academic** (CV-style)
+- **📤 Upload an existing resume** — drop in a **PDF, DOCX, or TXT** file and it will
+  parse your name, contact info, summary, work experience, education, projects,
+  certifications, skills, and languages, all in the browser
+- **✅ Live ATS check** — a real-time score with actionable checks (contact info,
+  quantifiable bullets, skill count, and more)
+- **📚 Multiple resumes** — save, name, duplicate, and switch between as many resumes
+  as you want (great for tailoring one per job application)
+- **🖼 Optional profile photo** — for templates that use it
+- **👁 Section visibility** — hide/show experience, education, projects, or certifications
+  per resume
+- **Live preview** — pixel-accurate A4 preview with zoom that updates as you type
+- **Customizable style** — 6 preset accents + custom color picker, 3 font styles, 3 sizes
+- **Reorder & manage entries** — move any entry up/down or delete
 - **Auto-save** — everything is stored in your browser (localStorage) as you type
-- **Backup / Import** — export your data as a `.json` file and re-import it later or on another device
+- **Backup / Import** — export/import individual resumes as `.json`
 - **Download as PDF** — pixel-perfect via the browser's print-to-PDF
 - **Download as DOCX** — a real, editable Word document generated in the browser
+- **100% offline-capable** — every library (pdf.js, mammoth, docx.js) is vendored;
+  no CDN, no tracking, no account, no upload
 
 ## 🚀 Getting started
 
-It's a static site — no build step, no dependencies to install.
+It's a static site — no build step.
 
-**Option 1: just open it**
+### Option 1: Deploy to GitHub Pages (free live website)
 
-Open `index.html` in your browser. Everything (including DOCX export) works fully offline.
+A workflow is already included at `.github/workflows/pages.yml`. To turn it on:
 
-**Option 2: serve it locally**
+1. In your repo, go to **Settings → Pages**
+2. Under "Build and deployment", **Source** → select **GitHub Actions**
+3. Push to `main` (or trigger the workflow manually)
+4. Your site will be live at `https://<username>.github.io/Resume-Builder/`
+
+### Option 2: Run locally
 
 ```bash
 python3 -m http.server 8000
-# then open http://localhost:8000
+# open http://localhost:8000
 ```
 
-**Option 3: host it for free on GitHub Pages**
+### Option 3: Just open the file
 
-1. Go to your repository **Settings → Pages**
-2. Under "Build and deployment", select **Deploy from a branch**
-3. Choose your branch and `/ (root)`, then save
-4. Your resume builder will be live at `https://<username>.github.io/Resume-Builder/`
+Open `index.html` directly in your browser — everything works offline.
 
 ## 📥 Downloading your resume
 
-- **PDF** — click **⬇ PDF**; the browser print dialog opens with only the resume visible.
-  Choose *"Save as PDF"* as the destination. (For best results, set margins to "None" —
-  the templates include their own margins.)
-- **DOCX** — click **⬇ DOCX** to download an editable Word document.
+- **PDF** — click **⬇ PDF** → browser print dialog opens with only the resume; choose
+  *"Save as PDF"*. Set margins to "None" for best results.
+- **DOCX** — click **⬇ DOCX** for an editable Word document.
 
 ## 🔒 Privacy
 
-There is no backend. Your resume data is saved only in your own browser's
-localStorage and in any backup files you choose to download. Nothing is uploaded anywhere.
+There is no backend. Uploaded resumes are parsed in your own browser and never leave
+your machine. All saved data lives in your browser's localStorage.
 
 ## 🗂 Project structure
 
 ```
-index.html          — app shell (editor + preview)
-css/app.css         — editor UI styles + print rules
-css/templates.css   — the 6 resume template styles
-js/app.js           — state, autosave, editor & live preview logic
-js/docx-export.js   — Word document generation
-vendor/docx.umd.js  — bundled docx.js library (v8.5.0), so the app works offline
+index.html                    — app shell (editor + preview + modal)
+css/app.css                   — editor UI styles + print rules
+css/templates.css             — all 12 resume template styles
+js/app.js                     — state, autosave, editor & live preview
+js/resume-parser.js           — PDF/DOCX/TXT text extraction + heuristic parsing
+js/docx-export.js             — Word document generation
+vendor/pdf.min.js             — pdf.js (Mozilla) for PDF text extraction
+vendor/pdf.worker.min.js      — pdf.js worker
+vendor/mammoth.browser.min.js — mammoth.js for DOCX text extraction
+vendor/docx.umd.js            — docx.js for DOCX generation
+.github/workflows/pages.yml   — GitHub Actions workflow that deploys to Pages
 ```
 
 ## License

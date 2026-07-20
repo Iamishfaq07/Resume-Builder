@@ -2,22 +2,25 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "resumeforge.v1";
-
-  /* ---------------- Templates & style options ---------------- */
+  const STORAGE_KEY = "resumeforge.v2";
 
   const TEMPLATES = [
-    { id: "modern", name: "Modern" },
-    { id: "classic", name: "Classic" },
-    { id: "sidebar", name: "Sidebar" },
-    { id: "minimal", name: "Minimal" },
-    { id: "elegant", name: "Elegant" },
-    { id: "bold", name: "Bold" },
+    { id: "modern",    name: "Modern" },
+    { id: "faang",     name: "FAANG" },
+    { id: "classic",   name: "Classic" },
+    { id: "sidebar",   name: "Sidebar" },
+    { id: "minimal",   name: "Minimal" },
+    { id: "elegant",   name: "Elegant" },
+    { id: "bold",      name: "Bold" },
+    { id: "executive", name: "Executive" },
+    { id: "creative",  name: "Creative" },
+    { id: "tech",      name: "Tech (Dark)" },
+    { id: "compact",   name: "Compact" },
+    { id: "academic",  name: "Academic" },
   ];
 
   const ACCENTS = ["#2563eb", "#0d9488", "#7c3aed", "#dc2626", "#d97706", "#0f172a"];
 
-  /* Field definitions for repeatable sections */
   const SECTIONS = {
     experience: {
       label: "Experience",
@@ -63,46 +66,64 @@
     },
   };
 
-  /* ---------------- State ---------------- */
+  /* ---------------- State: doc (single resume) + store (list of docs) ---------------- */
 
-  function defaultState() {
+  function defaultDoc(name) {
     return {
+      name: name || "My Resume",
       template: "modern",
       accent: "#2563eb",
       font: "sans",
       size: "normal",
+      photo: "",
+      show: { experience: true, education: true, projects: true, certifications: true },
       personal: { name: "", title: "", email: "", phone: "", location: "", website: "", summary: "" },
-      experience: [],
-      education: [],
-      projects: [],
-      certifications: [],
-      skills: "",
-      languages: "",
-      interests: "",
+      experience: [], education: [], projects: [], certifications: [],
+      skills: "", languages: "", interests: "",
     };
   }
 
-  let state = loadState();
-  let zoom = 1;
+  function defaultStore() {
+    return { activeId: "r1", docs: { r1: defaultDoc("My Resume") } };
+  }
 
-  function loadState() {
+  let store = loadStore();
+  let zoom = 1;
+  const state = () => store.docs[store.activeId];
+
+  function loadStore() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultState();
-      return Object.assign(defaultState(), JSON.parse(raw));
-    } catch (_) {
-      return defaultState();
+      if (raw) return migrate(JSON.parse(raw));
+      // Try to migrate v1 (single-doc format).
+      const v1 = localStorage.getItem("resumeforge.v1");
+      if (v1) {
+        const doc = Object.assign(defaultDoc("My Resume"), JSON.parse(v1));
+        return { activeId: "r1", docs: { r1: doc } };
+      }
+    } catch (_) {}
+    return defaultStore();
+  }
+
+  function migrate(s) {
+    // Ensure all docs have every field.
+    for (const id of Object.keys(s.docs || {})) {
+      s.docs[id] = Object.assign(defaultDoc(), s.docs[id]);
+      const doc = s.docs[id];
+      doc.show = Object.assign({ experience: true, education: true, projects: true, certifications: true }, doc.show || {});
+      doc.personal = Object.assign({ name: "", title: "", email: "", phone: "", location: "", website: "", summary: "" }, doc.personal || {});
+      ["experience", "education", "projects", "certifications"].forEach((k) => { if (!Array.isArray(doc[k])) doc[k] = []; });
     }
+    if (!s.docs || !Object.keys(s.docs).length) return defaultStore();
+    if (!s.activeId || !s.docs[s.activeId]) s.activeId = Object.keys(s.docs)[0];
+    return s;
   }
 
   let saveTimer = null;
   function save() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        flashSaved();
-      } catch (_) { /* storage full / private mode — ignore */ }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); flashSaved(); } catch (_) {}
     }, 300);
   }
 
@@ -118,11 +139,10 @@
 
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
   const splitList = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
   const splitLines = (s) => String(s || "").split("\n").map((x) => x.trim().replace(/^[-•*]\s*/, "")).filter(Boolean);
 
-  /* ---------------- Editor: personal fields ---------------- */
+  /* ---------------- Personal fields ---------------- */
 
   const PERSONAL_MAP = {
     "f-name": "name", "f-title": "title", "f-email": "email", "f-phone": "phone",
@@ -132,29 +152,34 @@
   function bindPersonal() {
     for (const [id, key] of Object.entries(PERSONAL_MAP)) {
       const el = document.getElementById(id);
-      el.value = state.personal[key] || "";
-      el.addEventListener("input", () => {
-        state.personal[key] = el.value;
-        save(); renderPreview();
-      });
+      el.addEventListener("input", () => { state().personal[key] = el.value; save(); renderPreview(); renderAts(); });
     }
     for (const [id, key] of [["f-skills", "skills"], ["f-languages", "languages"], ["f-interests", "interests"]]) {
       const el = document.getElementById(id);
-      el.value = state[key] || "";
-      el.addEventListener("input", () => { state[key] = el.value; save(); renderPreview(); });
+      el.addEventListener("input", () => { state()[key] = el.value; save(); renderPreview(); renderAts(); });
     }
   }
 
-  /* ---------------- Editor: repeatable sections ---------------- */
+  function refreshPersonalInputs() {
+    const doc = state();
+    for (const [id, key] of Object.entries(PERSONAL_MAP)) {
+      document.getElementById(id).value = doc.personal[key] || "";
+    }
+    document.getElementById("f-skills").value = doc.skills || "";
+    document.getElementById("f-languages").value = doc.languages || "";
+    document.getElementById("f-interests").value = doc.interests || "";
+  }
+
+  /* ---------------- Repeatable sections ---------------- */
 
   function renderSection(section) {
     const cfg = SECTIONS[section];
+    const doc = state();
     const list = document.getElementById("list-" + section);
     list.innerHTML = "";
-    state[section].forEach((entry, i) => {
+    doc[section].forEach((entry, i) => {
       const card = document.createElement("div");
       card.className = "entry-card";
-
       const head = document.createElement("div");
       head.className = "entry-head";
       head.innerHTML = `<strong>${esc(cfg.title(entry))}</strong>`;
@@ -162,12 +187,12 @@
       actions.className = "entry-actions";
       actions.innerHTML = `
         <button title="Move up" ${i === 0 ? "disabled" : ""}>↑</button>
-        <button title="Move down" ${i === state[section].length - 1 ? "disabled" : ""}>↓</button>
+        <button title="Move down" ${i === doc[section].length - 1 ? "disabled" : ""}>↓</button>
         <button class="del" title="Delete">✕</button>`;
       const [up, down, del] = actions.querySelectorAll("button");
-      up.onclick = () => { move(section, i, -1); };
-      down.onclick = () => { move(section, i, 1); };
-      del.onclick = () => { state[section].splice(i, 1); save(); renderSection(section); renderPreview(); };
+      up.onclick = () => move(section, i, -1);
+      down.onclick = () => move(section, i, 1);
+      del.onclick = () => { doc[section].splice(i, 1); save(); renderSection(section); renderPreview(); renderAts(); };
       head.appendChild(actions);
       card.appendChild(head);
 
@@ -186,7 +211,7 @@
         input.addEventListener("input", () => {
           entry[f.key] = input.value;
           head.querySelector("strong").textContent = cfg.title(entry);
-          save(); renderPreview();
+          save(); renderPreview(); renderAts();
         });
         wrap.append(lab, input);
         grid.appendChild(wrap);
@@ -197,8 +222,7 @@
   }
 
   function move(section, i, dir) {
-    const arr = state[section];
-    const j = i + dir;
+    const arr = state()[section]; const j = i + dir;
     if (j < 0 || j >= arr.length) return;
     [arr[i], arr[j]] = [arr[j], arr[i]];
     save(); renderSection(section); renderPreview();
@@ -210,9 +234,24 @@
         const section = btn.dataset.add;
         const blank = {};
         SECTIONS[section].fields.forEach((f) => (blank[f.key] = ""));
-        state[section].push(blank);
-        save(); renderSection(section); renderPreview();
+        state()[section].push(blank);
+        save(); renderSection(section); renderPreview(); renderAts();
       });
+    });
+  }
+
+  function bindSectionToggles() {
+    document.querySelectorAll("[data-hide]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        state().show[cb.dataset.hide] = cb.checked;
+        save(); renderPreview();
+      });
+    });
+  }
+
+  function refreshSectionToggles() {
+    document.querySelectorAll("[data-hide]").forEach((cb) => {
+      cb.checked = state().show[cb.dataset.hide] !== false;
     });
   }
 
@@ -224,9 +263,9 @@
     TEMPLATES.forEach((t) => {
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "template-card" + (state.template === t.id ? " active" : "");
+      card.className = "template-card" + (state().template === t.id ? " active" : "");
       card.innerHTML = `<div class="template-thumb thumb-${t.id}"></div>${t.name}`;
-      card.onclick = () => { state.template = t.id; save(); renderTemplatePicker(); renderPreview(); };
+      card.onclick = () => { state().template = t.id; save(); renderTemplatePicker(); renderPreview(); };
       grid.appendChild(card);
     });
   }
@@ -237,34 +276,76 @@
     ACCENTS.forEach((c) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "swatch" + (state.accent === c ? " active" : "");
-      b.style.background = c;
-      b.title = c;
-      b.onclick = () => { state.accent = c; save(); renderSwatches(); renderPreview(); };
+      b.className = "swatch" + (state().accent === c ? " active" : "");
+      b.style.background = c; b.title = c;
+      b.onclick = () => { state().accent = c; save(); renderSwatches(); renderPreview(); };
       wrap.appendChild(b);
     });
-    document.getElementById("accent-custom").value = state.accent;
+    document.getElementById("accent-custom").value = state().accent;
   }
 
   function bindStyleControls() {
-    const custom = document.getElementById("accent-custom");
-    custom.addEventListener("input", () => {
-      state.accent = custom.value; save(); renderSwatches(); renderPreview();
+    document.getElementById("accent-custom").addEventListener("input", (e) => {
+      state().accent = e.target.value; save(); renderSwatches(); renderPreview();
     });
-    const font = document.getElementById("font-select");
-    font.value = state.font;
-    font.addEventListener("change", () => { state.font = font.value; save(); renderPreview(); });
-    const size = document.getElementById("size-select");
-    size.value = state.size;
-    size.addEventListener("change", () => { state.size = size.value; save(); renderPreview(); });
+    document.getElementById("font-select").addEventListener("change", (e) => {
+      state().font = e.target.value; save(); renderPreview();
+    });
+    document.getElementById("size-select").addEventListener("change", (e) => {
+      state().size = e.target.value; save(); renderPreview();
+    });
+
+    /* Photo */
+    const showPhoto = document.getElementById("show-photo");
+    const picker = document.getElementById("photo-picker");
+    const clearBtn = document.getElementById("btn-photo-clear");
+    const fileInput = document.getElementById("photo-file");
+    document.getElementById("btn-photo-choose").addEventListener("click", () => fileInput.click());
+    showPhoto.addEventListener("change", () => {
+      picker.hidden = !showPhoto.checked;
+      clearBtn.hidden = !showPhoto.checked || !state().photo;
+      renderPreview();
+    });
+    fileInput.addEventListener("change", async () => {
+      const f = fileInput.files[0]; if (!f) return;
+      if (f.size > 2 * 1024 * 1024) { alert("Please pick a photo under 2 MB."); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        state().photo = reader.result;
+        clearBtn.hidden = false;
+        save(); renderPreview();
+      };
+      reader.readAsDataURL(f);
+      fileInput.value = "";
+    });
+    clearBtn.addEventListener("click", () => {
+      state().photo = "";
+      clearBtn.hidden = true;
+      save(); renderPreview();
+    });
   }
 
-  /* ---------------- Resume preview rendering ---------------- */
+  function refreshStyleControls() {
+    document.getElementById("font-select").value = state().font;
+    document.getElementById("size-select").value = state().size;
+    const doc = state();
+    const showPhoto = document.getElementById("show-photo");
+    showPhoto.checked = !!doc.photo;
+    document.getElementById("photo-picker").hidden = !showPhoto.checked;
+    document.getElementById("btn-photo-clear").hidden = !doc.photo;
+  }
+
+  /* ---------------- Preview rendering ---------------- */
 
   function contactHTML(p) {
     const bits = [p.email, p.phone, p.location, p.website].filter(Boolean);
     if (!bits.length) return "";
     return `<div class="r-contact">${bits.map((b) => `<span>${esc(b)}</span>`).join("")}</div>`;
+  }
+
+  function photoHTML() {
+    const doc = state();
+    return doc.photo ? `<img class="r-photo" src="${esc(doc.photo)}" alt="">` : "";
   }
 
   function entryHTML(top, dates, sub, descLines) {
@@ -283,36 +364,35 @@
   }
 
   function buildSections() {
-    const p = state.personal;
-    const s = {};
+    const doc = state(); const p = doc.personal; const s = {};
 
     s.summary = p.summary ? sectionHTML("Summary", `<p class="r-summary">${esc(p.summary)}</p>`) : "";
 
-    s.experience = sectionHTML("Experience",
-      state.experience.filter((e) => e.role || e.company)
+    s.experience = !doc.show.experience ? "" : sectionHTML("Experience",
+      doc.experience.filter((e) => e.role || e.company)
         .map((e) => entryHTML(e.role || e.company, [e.start, e.end].filter(Boolean).join(" – "),
           [e.role ? e.company : "", e.location].filter(Boolean).join(" · "), splitLines(e.desc))).join("") || "");
 
-    s.education = sectionHTML("Education",
-      state.education.filter((e) => e.degree || e.school)
+    s.education = !doc.show.education ? "" : sectionHTML("Education",
+      doc.education.filter((e) => e.degree || e.school)
         .map((e) => entryHTML(e.degree || e.school, [e.start, e.end].filter(Boolean).join(" – "),
           [e.degree ? e.school : "", e.location].filter(Boolean).join(" · "), splitLines(e.desc))).join("") || "");
 
-    s.projects = sectionHTML("Projects",
-      state.projects.filter((e) => e.name || e.desc)
+    s.projects = !doc.show.projects ? "" : sectionHTML("Projects",
+      doc.projects.filter((e) => e.name || e.desc)
         .map((e) => entryHTML(e.name || "Project", "", e.link || "", splitLines(e.desc))).join("") || "");
 
-    s.certifications = sectionHTML("Certifications",
-      state.certifications.filter((e) => e.name)
+    s.certifications = !doc.show.certifications ? "" : sectionHTML("Certifications",
+      doc.certifications.filter((e) => e.name)
         .map((e) => entryHTML(e.name, e.year || "", e.issuer || "", [])).join("") || "");
 
-    const skills = splitList(state.skills);
+    const skills = splitList(doc.skills);
     s.skills = skills.length ? sectionHTML("Skills", `<ul class="r-chips">${skills.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
 
-    const langs = splitList(state.languages);
+    const langs = splitList(doc.languages);
     s.languages = langs.length ? sectionHTML("Languages", `<ul class="r-plainlist">${langs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
 
-    const interests = splitList(state.interests);
+    const interests = splitList(doc.interests);
     s.interests = interests.length ? sectionHTML("Interests", `<ul class="r-plainlist">${interests.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
 
     return s;
@@ -320,23 +400,23 @@
 
   function renderPreview() {
     const sheet = document.getElementById("resume-sheet");
-    const p = state.personal;
-    sheet.className = `sheet template-${state.template} font-${state.font} size-${state.size}`;
-    sheet.style.setProperty("--accent", state.accent);
+    const doc = state(); const p = doc.personal;
+    sheet.className = `sheet template-${doc.template} font-${doc.font} size-${doc.size}`;
+    sheet.style.setProperty("--accent", doc.accent);
 
-    const hasContent = p.name || p.title || p.summary || state.experience.length ||
-      state.education.length || state.projects.length || state.skills;
+    const hasContent = p.name || p.title || p.summary || doc.experience.length ||
+      doc.education.length || doc.projects.length || doc.skills;
 
     if (!hasContent) {
-      sheet.innerHTML = `<div class="r-empty">Your resume preview will appear here.<br>Start by filling in your name on the left. ✍️</div>`;
+      sheet.innerHTML = `<div class="r-empty">Your resume preview will appear here.<br>Start on the left, or click <strong>Upload resume</strong> to import an existing one. ✍️</div>`;
       return;
     }
 
     const s = buildSections();
-    const isSidebar = state.template === "sidebar";
-
+    const isSidebar = doc.template === "sidebar";
     const header = `
       <header class="r-header">
+        ${photoHTML()}
         <h1 class="r-name">${esc(p.name || "Your Name")}</h1>
         ${p.title ? `<p class="r-title">${esc(p.title)}</p>` : ""}
         ${isSidebar ? "" : contactHTML(p)}
@@ -350,112 +430,276 @@
           <aside class="r-side">${contact}${s.skills}${s.languages}${s.certifications}${s.interests}</aside>
           <div class="r-main">${s.summary}${s.experience}${s.education}${s.projects}</div>
         </div>`;
+    } else if (doc.template === "compact") {
+      body = `<div class="r-body">
+        <div class="r-main">${s.summary}${s.experience}${s.projects}</div>
+        <div class="r-side">${s.skills}${s.education}${s.certifications}${s.languages}${s.interests}</div>
+      </div>`;
     } else {
       body = `<div class="r-body">${s.summary}${s.experience}${s.education}${s.projects}${s.skills}${s.certifications}${s.languages}${s.interests}</div>`;
     }
-
     sheet.innerHTML = header + body;
 
     document.getElementById("preview-template-name").textContent =
-      "Template: " + (TEMPLATES.find((t) => t.id === state.template)?.name || state.template);
+      "Template: " + (TEMPLATES.find((t) => t.id === doc.template)?.name || doc.template);
+  }
+
+  /* ---------------- ATS check ---------------- */
+
+  function runAts() {
+    const doc = state(); const p = doc.personal;
+    const checks = [];
+    const c = (ok, level, text) => checks.push({ ok, level, text });
+
+    c(!!p.name, "fail", p.name ? "Name is set" : "Add your full name");
+    c(!!p.email, "fail", p.email ? "Email is set" : "Add an email address");
+    c(!!p.phone, "warn", p.phone ? "Phone number is set" : "Add a phone number");
+    c(!!p.location, "warn", p.location ? "Location is set" : "Add a location (city, country)");
+
+    c((p.summary || "").length >= 80, "warn",
+      (p.summary || "").length >= 80 ? "Summary is a solid length" : "Write a 2–4 sentence summary (80+ chars)");
+
+    const skillCount = splitList(doc.skills).length;
+    c(skillCount >= 6, "warn", skillCount >= 6 ? `${skillCount} skills listed` : `List at least 6 relevant skills (${skillCount} so far)`);
+
+    c(doc.experience.filter((e) => e.role || e.company).length > 0, "fail",
+      doc.experience.filter((e) => e.role || e.company).length > 0 ? "Experience section has entries" : "Add at least one experience entry");
+
+    const bulletsOk = doc.experience.some((e) => splitLines(e.desc).length >= 2);
+    c(bulletsOk, "warn", bulletsOk ? "Experience bullets look good" : "Add 2+ bullet points per experience");
+
+    const hasNumbers = doc.experience.some((e) => /\d/.test(e.desc || ""));
+    c(hasNumbers, "warn", hasNumbers ? "Uses measurable results (numbers)" : "Quantify achievements (e.g. \"reduced X by 30%\")");
+
+    c(doc.education.filter((e) => e.degree || e.school).length > 0, "warn",
+      doc.education.filter((e) => e.degree || e.school).length > 0 ? "Education is filled in" : "Add your education");
+
+    const contactBits = [p.email, p.phone, p.location, p.website].filter(Boolean).length;
+    c(contactBits >= 3, "warn", contactBits >= 3 ? "Contact info is complete" : "Add more contact info (email + phone + location)");
+
+    return checks;
+  }
+
+  function renderAts() {
+    const checks = runAts();
+    const passed = checks.filter((x) => x.ok).length;
+    const total = checks.length;
+    const pct = Math.round((passed / total) * 100);
+
+    const score = document.getElementById("ats-score");
+    score.textContent = pct + "%";
+    score.className = "ats-score " + (pct >= 80 ? "good" : pct >= 55 ? "ok" : "bad");
+
+    const list = document.getElementById("ats-list");
+    list.innerHTML = checks.map((chk) => {
+      const cls = chk.ok ? "pass" : chk.level;
+      const icon = chk.ok ? "✓" : (chk.level === "fail" ? "✕" : "!");
+      return `<li class="${cls}"><span>${icon}</span> ${esc(chk.text)}</li>`;
+    }).join("");
+  }
+
+  /* ---------------- Resumes dropdown (multiple docs) ---------------- */
+
+  function renderResumesMenu() {
+    document.getElementById("resume-current").textContent = state().name || "Untitled";
+    const dd = document.getElementById("resumes-dropdown");
+    const ids = Object.keys(store.docs);
+    let html = "";
+    ids.forEach((id) => {
+      const doc = store.docs[id];
+      const active = id === store.activeId;
+      html += `<button class="dropdown-item ${active ? "active" : ""}" data-switch="${id}">
+        <span>${esc(doc.name || "Untitled")}<br><small>${esc(doc.personal.name || "no name yet")}</small></span>
+        <span class="item-actions">
+          <button data-rename="${id}" title="Rename">✎</button>
+          ${ids.length > 1 ? `<button data-delete="${id}" title="Delete">🗑</button>` : ""}
+        </span>
+      </button>`;
+    });
+    html += `<div class="dropdown-sep"></div>
+      <button class="dropdown-item" data-new="1">➕ Add new resume</button>
+      <button class="dropdown-item" data-duplicate="1">📄 Duplicate current</button>`;
+    dd.innerHTML = html;
+
+    dd.querySelectorAll("[data-switch]").forEach((btn) => btn.addEventListener("click", (e) => {
+      if (e.target.closest("[data-rename], [data-delete]")) return;
+      store.activeId = btn.dataset.switch;
+      save(); reloadUI(); dd.hidden = true;
+    }));
+    dd.querySelectorAll("[data-rename]").forEach((btn) => btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.rename;
+      const cur = store.docs[id].name;
+      const nn = prompt("Rename resume:", cur);
+      if (nn && nn.trim()) { store.docs[id].name = nn.trim(); save(); renderResumesMenu(); }
+    }));
+    dd.querySelectorAll("[data-delete]").forEach((btn) => btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.delete;
+      if (!confirm(`Delete "${store.docs[id].name}"?`)) return;
+      delete store.docs[id];
+      if (store.activeId === id) store.activeId = Object.keys(store.docs)[0];
+      save(); reloadUI(); renderResumesMenu();
+    }));
+    dd.querySelector("[data-new]")?.addEventListener("click", () => {
+      const id = "r" + Date.now();
+      store.docs[id] = defaultDoc("Untitled Resume");
+      store.activeId = id; save(); reloadUI(); dd.hidden = true;
+    });
+    dd.querySelector("[data-duplicate]")?.addEventListener("click", () => {
+      const id = "r" + Date.now();
+      store.docs[id] = JSON.parse(JSON.stringify(state()));
+      store.docs[id].name = (store.docs[id].name || "Resume") + " (copy)";
+      store.activeId = id; save(); reloadUI(); dd.hidden = true;
+    });
+  }
+
+  function bindResumesMenu() {
+    const btn = document.getElementById("btn-resumes");
+    const dd = document.getElementById("resumes-dropdown");
+    btn.addEventListener("click", () => { dd.hidden = !dd.hidden; if (!dd.hidden) renderResumesMenu(); });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".resumes-menu")) dd.hidden = true;
+    });
+  }
+
+  /* ---------------- Upload / auto-fill ---------------- */
+
+  function openUpload() { document.getElementById("upload-modal").hidden = false; }
+  function closeUpload() {
+    document.getElementById("upload-modal").hidden = true;
+    document.getElementById("upload-body").hidden = false;
+    document.getElementById("upload-progress").hidden = true;
+  }
+
+  async function handleUploadedFile(file) {
+    if (!file) return;
+    document.getElementById("upload-body").hidden = true;
+    document.getElementById("upload-progress").hidden = false;
+    try {
+      const { parsed } = await window.ResumeParser.parseFile(file);
+      // Merge into a NEW doc so we don't clobber current work.
+      const id = "r" + Date.now();
+      const doc = defaultDoc(file.name.replace(/\.(pdf|docx|txt)$/i, "") || "Imported Resume");
+      Object.assign(doc.personal, parsed.personal);
+      doc.experience = parsed.experience || [];
+      doc.education = parsed.education || [];
+      doc.projects = parsed.projects || [];
+      doc.certifications = parsed.certifications || [];
+      doc.skills = parsed.skills || ""; doc.languages = parsed.languages || ""; doc.interests = parsed.interests || "";
+      store.docs[id] = doc; store.activeId = id;
+      save(); reloadUI();
+      closeUpload();
+      alert("✅ Imported! Please review the parsed sections — automatic parsing isn't perfect.");
+    } catch (err) {
+      console.error(err);
+      alert("Could not read that file: " + err.message);
+      closeUpload();
+    }
+  }
+
+  function bindUpload() {
+    const modal = document.getElementById("upload-modal");
+    const drop = document.getElementById("drop-zone");
+    const fileInput = document.getElementById("upload-file");
+    document.getElementById("btn-upload").addEventListener("click", openUpload);
+    document.getElementById("btn-upload-close").addEventListener("click", closeUpload);
+    modal.addEventListener("click", (e) => { if (e.target === modal) closeUpload(); });
+    document.getElementById("btn-pick-file").addEventListener("click", (e) => { e.preventDefault(); fileInput.click(); });
+    drop.addEventListener("click", () => fileInput.click());
+    ["dragover", "dragenter"].forEach((evt) => drop.addEventListener(evt, (e) => { e.preventDefault(); drop.classList.add("dragging"); }));
+    ["dragleave", "drop"].forEach((evt) => drop.addEventListener(evt, () => drop.classList.remove("dragging")));
+    drop.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer.files[0];
+      if (file) handleUploadedFile(file);
+    });
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      fileInput.value = "";
+      if (file) handleUploadedFile(file);
+    });
   }
 
   /* ---------------- Zoom ---------------- */
-
   function applyZoom() {
-    const sheet = document.getElementById("resume-sheet");
-    sheet.style.transform = zoom === 1 ? "" : `scale(${zoom})`;
+    document.getElementById("resume-sheet").style.transform = zoom === 1 ? "" : `scale(${zoom})`;
     document.getElementById("zoom-label").textContent = Math.round(zoom * 100) + "%";
   }
 
-  /* ---------------- Toolbar actions ---------------- */
+  /* ---------------- Toolbar ---------------- */
 
   function bindToolbar() {
-    document.getElementById("btn-pdf").addEventListener("click", () => {
-      // Browser print-to-PDF gives a pixel-perfect copy of the preview.
-      window.print();
-    });
+    document.getElementById("btn-pdf").addEventListener("click", () => window.print());
 
     document.getElementById("btn-docx").addEventListener("click", async () => {
       const btn = document.getElementById("btn-docx");
-      const old = btn.textContent;
-      btn.textContent = "Building…"; btn.disabled = true;
-      try {
-        await window.ResumeDocx.download(state);
-      } catch (err) {
-        console.error(err);
-        alert("Sorry, DOCX export failed: " + err.message);
-      } finally {
-        btn.textContent = old; btn.disabled = false;
-      }
+      const old = btn.textContent; btn.textContent = "Building…"; btn.disabled = true;
+      try { await window.ResumeDocx.download(state()); }
+      catch (err) { console.error(err); alert("DOCX export failed: " + err.message); }
+      finally { btn.textContent = old; btn.disabled = false; }
     });
 
     document.getElementById("btn-export-json").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const doc = state();
+      const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = (state.personal.name || "resume").replace(/\s+/g, "-").toLowerCase() + "-resumeforge.json";
-      a.click();
-      URL.revokeObjectURL(a.href);
+      a.download = (doc.personal.name || "resume").replace(/\s+/g, "-").toLowerCase() + "-resumeforge.json";
+      a.click(); URL.revokeObjectURL(a.href);
     });
 
     const fileInput = document.getElementById("import-file");
     document.getElementById("btn-import").addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", async () => {
-      const file = fileInput.files[0];
-      if (!file) return;
+      const file = fileInput.files[0]; if (!file) return;
       try {
         const data = JSON.parse(await file.text());
-        state = Object.assign(defaultState(), data);
-        save(); initFromState();
-      } catch (_) {
-        alert("That file doesn't look like a ResumeForge backup (.json).");
-      }
+        const id = "r" + Date.now();
+        store.docs[id] = Object.assign(defaultDoc(data.name || "Imported"), data);
+        store.activeId = id; save(); reloadUI();
+      } catch (_) { alert("That file doesn't look like a ResumeForge backup (.json)."); }
       fileInput.value = "";
     });
 
     document.getElementById("btn-clear").addEventListener("click", () => {
-      if (!confirm("Erase ALL resume data? This cannot be undone.\n(Tip: use Backup first to keep a copy.)")) return;
-      state = defaultState();
-      localStorage.removeItem(STORAGE_KEY);
-      initFromState();
+      if (!confirm(`Erase the current resume "${state().name}"? This cannot be undone.`)) return;
+      const id = store.activeId;
+      store.docs[id] = defaultDoc(state().name);
+      save(); reloadUI();
     });
 
     document.getElementById("btn-zoom-in").addEventListener("click", () => { zoom = Math.min(1.5, zoom + 0.1); applyZoom(); });
     document.getElementById("btn-zoom-out").addEventListener("click", () => { zoom = Math.max(0.4, zoom - 0.1); applyZoom(); });
   }
 
-  /* ---------------- Init ---------------- */
+  /* ---------------- Reload UI from state ---------------- */
 
-  function initFromState() {
-    bindPersonalValues();
+  function reloadUI() {
+    refreshPersonalInputs();
     Object.keys(SECTIONS).forEach(renderSection);
+    refreshSectionToggles();
     renderTemplatePicker();
     renderSwatches();
-    document.getElementById("font-select").value = state.font;
-    document.getElementById("size-select").value = state.size;
+    refreshStyleControls();
     renderPreview();
+    renderAts();
+    renderResumesMenu();
   }
 
-  function bindPersonalValues() {
-    for (const [id, key] of Object.entries(PERSONAL_MAP)) {
-      document.getElementById(id).value = state.personal[key] || "";
-    }
-    document.getElementById("f-skills").value = state.skills || "";
-    document.getElementById("f-languages").value = state.languages || "";
-    document.getElementById("f-interests").value = state.interests || "";
-  }
-
-  // Flush any pending debounced save before the tab is closed or hidden.
+  /* Flush pending save before tab is closed. */
   window.addEventListener("pagehide", () => {
     if (!saveTimer) return;
     clearTimeout(saveTimer);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
   });
 
   bindPersonal();
   bindAddButtons();
+  bindSectionToggles();
   bindStyleControls();
   bindToolbar();
-  initFromState();
+  bindResumesMenu();
+  bindUpload();
+  reloadUI();
 })();
