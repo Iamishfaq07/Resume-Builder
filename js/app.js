@@ -2,7 +2,8 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "resumeforge.v2";
+  const STORAGE_KEY = "resumeforge.v3";
+  const THEME_KEY = "resumeforge.theme";
 
   const TEMPLATES = [
     { id: "modern",    name: "Modern" },
@@ -19,11 +20,18 @@
     { id: "academic",  name: "Academic" },
   ];
 
-  const ACCENTS = ["#2563eb", "#0d9488", "#7c3aed", "#dc2626", "#d97706", "#0f172a"];
+  const ACCENTS = ["#4f46e5", "#0d9488", "#7c3aed", "#e11d48", "#d97706", "#0f172a"];
+
+  const STD_SECTIONS = ["summary", "experience", "education", "projects", "certifications", "skills", "languages", "interests"];
+  const SECTION_LABELS = {
+    summary: "Summary", experience: "Experience", education: "Education", projects: "Projects",
+    certifications: "Certifications", skills: "Skills", languages: "Languages", interests: "Interests",
+  };
+  const SIDEBAR_SIDE_KEYS = ["skills", "languages", "certifications", "interests"];
+  const COMPACT_SIDE_KEYS = ["skills", "education", "certifications", "languages", "interests"];
 
   const SECTIONS = {
     experience: {
-      label: "Experience",
       fields: [
         { key: "role", label: "Job title", ph: "Software Engineer", w: 2 },
         { key: "company", label: "Company", ph: "Acme Corp", w: 1 },
@@ -35,7 +43,6 @@
       title: (e) => e.role || e.company || "New experience",
     },
     education: {
-      label: "Education",
       fields: [
         { key: "degree", label: "Degree / Program", ph: "B.Sc. Computer Science", w: 2 },
         { key: "school", label: "School", ph: "State University", w: 1 },
@@ -47,7 +54,6 @@
       title: (e) => e.degree || e.school || "New education",
     },
     projects: {
-      label: "Project",
       fields: [
         { key: "name", label: "Project name", ph: "Open Source CRM", w: 1 },
         { key: "link", label: "Link (optional)", ph: "github.com/me/project", w: 1 },
@@ -56,7 +62,6 @@
       title: (e) => e.name || "New project",
     },
     certifications: {
-      label: "Certification",
       fields: [
         { key: "name", label: "Certification", ph: "AWS Solutions Architect", w: 2 },
         { key: "issuer", label: "Issuer", ph: "Amazon", w: 1 },
@@ -66,19 +71,29 @@
     },
   };
 
+  const CUSTOM_FIELDS = [
+    { key: "heading", label: "Heading", ph: "Employee of the Year", w: 2 },
+    { key: "sub", label: "Subheading (optional)", ph: "Acme Corp", w: 1 },
+    { key: "dates", label: "Date (optional)", ph: "2024", w: 1 },
+    { key: "desc", label: "Description (one bullet per line)", ph: "Details…", w: 2, type: "textarea" },
+  ];
+
   /* ---------------- State: doc (single resume) + store (list of docs) ---------------- */
 
   function defaultDoc(name) {
     return {
       name: name || "My Resume",
       template: "modern",
-      accent: "#2563eb",
+      accent: "#4f46e5",
       font: "sans",
       size: "normal",
+      paperSize: "a4",
       photo: "",
-      show: { experience: true, education: true, projects: true, certifications: true },
+      sectionOrder: STD_SECTIONS.slice(),
+      show: { summary: true, experience: true, education: true, projects: true, certifications: true, skills: true, languages: true, interests: true },
       personal: { name: "", title: "", email: "", phone: "", location: "", website: "", summary: "" },
       experience: [], education: [], projects: [], certifications: [],
+      customSections: [],
       skills: "", languages: "", interests: "",
     };
   }
@@ -89,29 +104,45 @@
 
   let store = loadStore();
   let zoom = 1;
+  let isRestoring = false;
+  const history = {}; // docId -> { stack: [json,...], index }
   const state = () => store.docs[store.activeId];
 
   function loadStore() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return migrate(JSON.parse(raw));
-      // Try to migrate v1 (single-doc format).
+      const v2 = localStorage.getItem("resumeforge.v2");
+      if (v2) return migrate(JSON.parse(v2));
       const v1 = localStorage.getItem("resumeforge.v1");
       if (v1) {
         const doc = Object.assign(defaultDoc("My Resume"), JSON.parse(v1));
-        return { activeId: "r1", docs: { r1: doc } };
+        return migrate({ activeId: "r1", docs: { r1: doc } });
       }
     } catch (_) {}
     return defaultStore();
   }
 
   function migrate(s) {
-    // Ensure all docs have every field.
     for (const id of Object.keys(s.docs || {})) {
-      s.docs[id] = Object.assign(defaultDoc(), s.docs[id]);
+      const base = defaultDoc();
+      s.docs[id] = Object.assign(base, s.docs[id]);
       const doc = s.docs[id];
-      doc.show = Object.assign({ experience: true, education: true, projects: true, certifications: true }, doc.show || {});
-      doc.personal = Object.assign({ name: "", title: "", email: "", phone: "", location: "", website: "", summary: "" }, doc.personal || {});
+      doc.show = Object.assign(base.show, doc.show || {});
+      doc.personal = Object.assign(base.personal, doc.personal || {});
+      doc.sectionOrder = Array.isArray(doc.sectionOrder) && doc.sectionOrder.length ? doc.sectionOrder : STD_SECTIONS.slice();
+      if (!Array.isArray(doc.customSections)) doc.customSections = [];
+      // Ensure any custom sections referenced still have an order entry.
+      doc.customSections.forEach((cs) => {
+        const key = "custom:" + cs.id;
+        if (!doc.sectionOrder.includes(key)) doc.sectionOrder.push(key);
+        if (typeof cs.show !== "boolean") cs.show = true;
+        if (!Array.isArray(cs.items)) cs.items = [];
+      });
+      // Drop stale custom refs.
+      doc.sectionOrder = doc.sectionOrder.filter((k) => !k.startsWith("custom:") || doc.customSections.some((cs) => "custom:" + cs.id === k));
+      // Ensure every standard section is present in the order.
+      STD_SECTIONS.forEach((k) => { if (!doc.sectionOrder.includes(k)) doc.sectionOrder.push(k); });
       ["experience", "education", "projects", "certifications"].forEach((k) => { if (!Array.isArray(doc[k])) doc[k] = []; });
     }
     if (!s.docs || !Object.keys(s.docs).length) return defaultStore();
@@ -124,6 +155,7 @@
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); flashSaved(); } catch (_) {}
+      if (!isRestoring) pushSnapshot(store.activeId);
     }, 300);
   }
 
@@ -132,15 +164,82 @@
     const el = document.getElementById("save-status");
     el.textContent = "✓ Saved just now";
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => {
-      el.textContent = "✓ Everything you type is saved automatically in your browser.";
-    }, 2000);
+    flashTimer = setTimeout(() => { el.textContent = "✓ Everything you type is saved automatically in your browser."; }, 2000);
   }
 
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const splitList = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
   const splitLines = (s) => String(s || "").split("\n").map((x) => x.trim().replace(/^[-•*]\s*/, "")).filter(Boolean);
+
+  /* ---------------- Undo / redo ---------------- */
+
+  function ensureHistory(id) {
+    if (!history[id]) history[id] = { stack: [JSON.stringify(store.docs[id])], index: 0 };
+    return history[id];
+  }
+
+  function pushSnapshot(id) {
+    const h = ensureHistory(id);
+    const cur = JSON.stringify(store.docs[id]);
+    if (cur === h.stack[h.index]) return;
+    h.stack = h.stack.slice(0, h.index + 1);
+    h.stack.push(cur);
+    h.index++;
+    if (h.stack.length > 40) { h.stack.shift(); h.index--; }
+    updateUndoRedoButtons();
+  }
+
+  function restoreSnapshot(json) {
+    isRestoring = true;
+    store.docs[store.activeId] = JSON.parse(json);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+    reloadUI();
+    isRestoring = false;
+  }
+
+  function undo() {
+    const h = ensureHistory(store.activeId);
+    if (h.index <= 0) return;
+    h.index--;
+    restoreSnapshot(h.stack[h.index]);
+    updateUndoRedoButtons();
+  }
+
+  function redo() {
+    const h = ensureHistory(store.activeId);
+    if (h.index >= h.stack.length - 1) return;
+    h.index++;
+    restoreSnapshot(h.stack[h.index]);
+    updateUndoRedoButtons();
+  }
+
+  function updateUndoRedoButtons() {
+    const h = ensureHistory(store.activeId);
+    document.getElementById("btn-undo").disabled = h.index <= 0;
+    document.getElementById("btn-redo").disabled = h.index >= h.stack.length - 1;
+  }
+
+  /* ---------------- Theme (app UI, independent of resume) ---------------- */
+
+  function applyTheme(mode) {
+    if (mode === "dark") document.documentElement.dataset.theme = "dark";
+    else if (mode === "light") document.documentElement.dataset.theme = "light";
+    else delete document.documentElement.dataset.theme;
+    document.getElementById("btn-theme").textContent = isDark() ? "☀️" : "🌙";
+  }
+  function isDark() {
+    return document.documentElement.dataset.theme === "dark" ||
+      (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+  function bindTheme() {
+    applyTheme(localStorage.getItem(THEME_KEY) || "");
+    document.getElementById("btn-theme").addEventListener("click", () => {
+      const next = isDark() ? "light" : "dark";
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+    });
+  }
 
   /* ---------------- Personal fields ---------------- */
 
@@ -162,15 +261,13 @@
 
   function refreshPersonalInputs() {
     const doc = state();
-    for (const [id, key] of Object.entries(PERSONAL_MAP)) {
-      document.getElementById(id).value = doc.personal[key] || "";
-    }
+    for (const [id, key] of Object.entries(PERSONAL_MAP)) document.getElementById(id).value = doc.personal[key] || "";
     document.getElementById("f-skills").value = doc.skills || "";
     document.getElementById("f-languages").value = doc.languages || "";
     document.getElementById("f-interests").value = doc.interests || "";
   }
 
-  /* ---------------- Repeatable sections ---------------- */
+  /* ---------------- Repeatable sections (experience/education/projects/certs) ---------------- */
 
   function renderSection(section) {
     const cfg = SECTIONS[section];
@@ -178,47 +275,50 @@
     const list = document.getElementById("list-" + section);
     list.innerHTML = "";
     doc[section].forEach((entry, i) => {
-      const card = document.createElement("div");
-      card.className = "entry-card";
-      const head = document.createElement("div");
-      head.className = "entry-head";
-      head.innerHTML = `<strong>${esc(cfg.title(entry))}</strong>`;
-      const actions = document.createElement("div");
-      actions.className = "entry-actions";
-      actions.innerHTML = `
-        <button title="Move up" ${i === 0 ? "disabled" : ""}>↑</button>
-        <button title="Move down" ${i === doc[section].length - 1 ? "disabled" : ""}>↓</button>
-        <button class="del" title="Delete">✕</button>`;
-      const [up, down, del] = actions.querySelectorAll("button");
-      up.onclick = () => move(section, i, -1);
-      down.onclick = () => move(section, i, 1);
-      del.onclick = () => { doc[section].splice(i, 1); save(); renderSection(section); renderPreview(); renderAts(); };
-      head.appendChild(actions);
-      card.appendChild(head);
-
-      const grid = document.createElement("div");
-      grid.className = "grid-2";
-      cfg.fields.forEach((f) => {
-        const wrap = document.createElement("div");
-        wrap.className = "field";
-        if (f.w === 2) wrap.style.gridColumn = "1 / -1";
-        const lab = document.createElement("label");
-        lab.textContent = f.label;
-        const input = document.createElement(f.type === "textarea" ? "textarea" : "input");
-        if (f.type === "textarea") input.rows = 3;
-        input.placeholder = f.ph || "";
-        input.value = entry[f.key] || "";
-        input.addEventListener("input", () => {
-          entry[f.key] = input.value;
-          head.querySelector("strong").textContent = cfg.title(entry);
-          save(); renderPreview(); renderAts();
-        });
-        wrap.append(lab, input);
-        grid.appendChild(wrap);
-      });
-      card.appendChild(grid);
-      list.appendChild(card);
+      list.appendChild(buildEntryCard(cfg.fields, entry, cfg.title(entry), {
+        canUp: i > 0, canDown: i < doc[section].length - 1,
+        onUp: () => move(section, i, -1), onDown: () => move(section, i, 1),
+        onDelete: () => { doc[section].splice(i, 1); save(); renderSection(section); renderPreview(); renderAts(); },
+        onChange: (headEl) => { headEl.textContent = cfg.title(entry); save(); renderPreview(); renderAts(); },
+      }));
     });
+  }
+
+  function buildEntryCard(fields, entry, titleText, handlers) {
+    const card = document.createElement("div");
+    card.className = "entry-card";
+    const head = document.createElement("div");
+    head.className = "entry-head";
+    head.innerHTML = `<strong>${esc(titleText)}</strong>`;
+    const actions = document.createElement("div");
+    actions.className = "entry-actions";
+    actions.innerHTML = `
+      <button title="Move up" ${handlers.canUp ? "" : "disabled"}>↑</button>
+      <button title="Move down" ${handlers.canDown ? "" : "disabled"}>↓</button>
+      <button class="del" title="Delete">✕</button>`;
+    const [up, down, del] = actions.querySelectorAll("button");
+    up.onclick = handlers.onUp; down.onclick = handlers.onDown; del.onclick = handlers.onDelete;
+    head.appendChild(actions);
+    card.appendChild(head);
+
+    const grid = document.createElement("div");
+    grid.className = "grid-2";
+    fields.forEach((f) => {
+      const wrap = document.createElement("div");
+      wrap.className = "field";
+      if (f.w === 2) wrap.style.gridColumn = "1 / -1";
+      const lab = document.createElement("label");
+      lab.textContent = f.label;
+      const input = document.createElement(f.type === "textarea" ? "textarea" : "input");
+      if (f.type === "textarea") input.rows = 3;
+      input.placeholder = f.ph || "";
+      input.value = entry[f.key] || "";
+      input.addEventListener("input", () => { entry[f.key] = input.value; handlers.onChange(head.querySelector("strong")); });
+      wrap.append(lab, input);
+      grid.appendChild(wrap);
+    });
+    card.appendChild(grid);
+    return card;
   }
 
   function move(section, i, dir) {
@@ -240,19 +340,137 @@
     });
   }
 
-  function bindSectionToggles() {
-    document.querySelectorAll("[data-hide]").forEach((cb) => {
-      cb.addEventListener("change", () => {
-        state().show[cb.dataset.hide] = cb.checked;
-        save(); renderPreview();
+  /* ---------------- Custom sections ---------------- */
+
+  function renderCustomSectionsPanels() {
+    const host = document.getElementById("custom-sections-host");
+    host.innerHTML = "";
+    state().customSections.forEach((cs) => {
+      const panel = document.createElement("div");
+      panel.className = "panel";
+      panel.dataset.customPanel = cs.id;
+
+      const titleRow = document.createElement("div");
+      titleRow.className = "panel-title custom-section-title-row";
+      const titleInput = document.createElement("input");
+      titleInput.value = cs.title || "Custom section";
+      titleInput.addEventListener("input", () => {
+        cs.title = titleInput.value;
+        save(); renderLayoutList(); renderPreview();
       });
+      titleRow.append("✨", titleInput);
+      panel.appendChild(titleRow);
+
+      const list = document.createElement("div");
+      list.className = "entry-list";
+      const renderItems = () => {
+        list.innerHTML = "";
+        cs.items.forEach((item, i) => {
+          list.appendChild(buildEntryCard(CUSTOM_FIELDS, item, item.heading || "New entry", {
+            canUp: i > 0, canDown: i < cs.items.length - 1,
+            onUp: () => { const a = cs.items; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); renderItems(); renderPreview(); },
+            onDown: () => { const a = cs.items; [a[i + 1], a[i]] = [a[i], a[i + 1]]; save(); renderItems(); renderPreview(); },
+            onDelete: () => { cs.items.splice(i, 1); save(); renderItems(); renderPreview(); },
+            onChange: (headEl) => { headEl.textContent = item.heading || "New entry"; save(); renderPreview(); },
+          }));
+        });
+      };
+      renderItems();
+      panel.appendChild(list);
+
+      const addBtn = document.createElement("button");
+      addBtn.className = "btn add";
+      addBtn.textContent = "+ Add entry";
+      addBtn.onclick = () => {
+        cs.items.push({ heading: "", sub: "", dates: "", desc: "" });
+        save(); renderItems(); renderPreview();
+      };
+      panel.appendChild(addBtn);
+      host.appendChild(panel);
     });
   }
 
-  function refreshSectionToggles() {
-    document.querySelectorAll("[data-hide]").forEach((cb) => {
-      cb.checked = state().show[cb.dataset.hide] !== false;
+  function addCustomSection() {
+    const title = prompt("Name this section (e.g. Awards, Publications, Volunteer Work):", "Awards");
+    if (!title || !title.trim()) return;
+    const doc = state();
+    const id = "c" + Date.now();
+    doc.customSections.push({ id, title: title.trim(), show: true, items: [] });
+    doc.sectionOrder.push("custom:" + id);
+    save(); renderLayoutList(); renderCustomSectionsPanels(); renderPreview();
+  }
+
+  function deleteCustomSection(id) {
+    const doc = state();
+    if (!confirm("Delete this section and all its entries?")) return;
+    doc.customSections = doc.customSections.filter((cs) => cs.id !== id);
+    doc.sectionOrder = doc.sectionOrder.filter((k) => k !== "custom:" + id);
+    save(); renderLayoutList(); renderCustomSectionsPanels(); renderPreview();
+  }
+
+  /* ---------------- Layout panel: order + show/hide ---------------- */
+
+  function sectionLabel(key) {
+    if (key.startsWith("custom:")) {
+      const id = key.slice(7);
+      const cs = state().customSections.find((c) => c.id === id);
+      return cs ? cs.title : "Custom";
+    }
+    return SECTION_LABELS[key] || key;
+  }
+
+  function sectionShow(key) {
+    if (key.startsWith("custom:")) {
+      const cs = state().customSections.find((c) => "custom:" + c.id === key);
+      return cs ? cs.show !== false : true;
+    }
+    return state().show[key] !== false;
+  }
+
+  function setSectionShow(key, val) {
+    if (key.startsWith("custom:")) {
+      const cs = state().customSections.find((c) => "custom:" + c.id === key);
+      if (cs) cs.show = val;
+    } else {
+      state().show[key] = val;
+    }
+  }
+
+  function renderLayoutList() {
+    const doc = state();
+    const wrap = document.getElementById("layout-list");
+    wrap.innerHTML = "";
+    doc.sectionOrder.forEach((key, i) => {
+      const row = document.createElement("div");
+      row.className = "layout-row" + (sectionShow(key) ? "" : " hidden-section");
+      const isCustom = key.startsWith("custom:");
+      row.innerHTML = `
+        <input type="checkbox" ${sectionShow(key) ? "checked" : ""} title="Show in resume">
+        <span class="name">${esc(sectionLabel(key))}</span>
+        <div class="move-btns">
+          <button title="Move up" ${i === 0 ? "disabled" : ""}>↑</button>
+          <button title="Move down" ${i === doc.sectionOrder.length - 1 ? "disabled" : ""}>↓</button>
+        </div>
+        ${isCustom ? `<button class="del-custom" title="Delete section">🗑</button>` : ""}
+      `;
+      row.querySelector('input[type="checkbox"]').addEventListener("change", (e) => {
+        setSectionShow(key, e.target.checked);
+        row.classList.toggle("hidden-section", !e.target.checked);
+        save(); renderPreview();
+      });
+      const [up, down] = row.querySelectorAll(".move-btns button");
+      up.addEventListener("click", () => { moveSectionOrder(i, -1); });
+      down.addEventListener("click", () => { moveSectionOrder(i, 1); });
+      if (isCustom) row.querySelector(".del-custom").addEventListener("click", () => deleteCustomSection(key.slice(7)));
+      wrap.appendChild(row);
     });
+  }
+
+  function moveSectionOrder(i, dir) {
+    const doc = state(); const j = i + dir;
+    if (j < 0 || j >= doc.sectionOrder.length) return;
+    [doc.sectionOrder[i], doc.sectionOrder[j]] = [doc.sectionOrder[j], doc.sectionOrder[i]];
+    save(); renderLayoutList(); renderPreview();
   }
 
   /* ---------------- Template & style pickers ---------------- */
@@ -288,14 +506,10 @@
     document.getElementById("accent-custom").addEventListener("input", (e) => {
       state().accent = e.target.value; save(); renderSwatches(); renderPreview();
     });
-    document.getElementById("font-select").addEventListener("change", (e) => {
-      state().font = e.target.value; save(); renderPreview();
-    });
-    document.getElementById("size-select").addEventListener("change", (e) => {
-      state().size = e.target.value; save(); renderPreview();
-    });
+    document.getElementById("font-select").addEventListener("change", (e) => { state().font = e.target.value; save(); renderPreview(); });
+    document.getElementById("size-select").addEventListener("change", (e) => { state().size = e.target.value; save(); renderPreview(); });
+    document.getElementById("paper-select").addEventListener("change", (e) => { state().paperSize = e.target.value; save(); renderPreview(); });
 
-    /* Photo */
     const showPhoto = document.getElementById("show-photo");
     const picker = document.getElementById("photo-picker");
     const clearBtn = document.getElementById("btn-photo-clear");
@@ -304,31 +518,25 @@
     showPhoto.addEventListener("change", () => {
       picker.hidden = !showPhoto.checked;
       clearBtn.hidden = !showPhoto.checked || !state().photo;
+      if (!showPhoto.checked) { state().photo = ""; save(); }
       renderPreview();
     });
     fileInput.addEventListener("change", async () => {
       const f = fileInput.files[0]; if (!f) return;
       if (f.size > 2 * 1024 * 1024) { alert("Please pick a photo under 2 MB."); return; }
       const reader = new FileReader();
-      reader.onload = () => {
-        state().photo = reader.result;
-        clearBtn.hidden = false;
-        save(); renderPreview();
-      };
+      reader.onload = () => { state().photo = reader.result; clearBtn.hidden = false; save(); renderPreview(); };
       reader.readAsDataURL(f);
       fileInput.value = "";
     });
-    clearBtn.addEventListener("click", () => {
-      state().photo = "";
-      clearBtn.hidden = true;
-      save(); renderPreview();
-    });
+    clearBtn.addEventListener("click", () => { state().photo = ""; clearBtn.hidden = true; save(); renderPreview(); });
   }
 
   function refreshStyleControls() {
-    document.getElementById("font-select").value = state().font;
-    document.getElementById("size-select").value = state().size;
     const doc = state();
+    document.getElementById("font-select").value = doc.font;
+    document.getElementById("size-select").value = doc.size;
+    document.getElementById("paper-select").value = doc.paperSize || "a4";
     const showPhoto = document.getElementById("show-photo");
     showPhoto.checked = !!doc.photo;
     document.getElementById("photo-picker").hidden = !showPhoto.checked;
@@ -339,15 +547,12 @@
 
   function contactHTML(p) {
     const bits = [p.email, p.phone, p.location, p.website].filter(Boolean);
-    if (!bits.length) return "";
-    return `<div class="r-contact">${bits.map((b) => `<span>${esc(b)}</span>`).join("")}</div>`;
+    return bits.length ? `<div class="r-contact">${bits.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : "";
   }
-
   function photoHTML() {
     const doc = state();
     return doc.photo ? `<img class="r-photo" src="${esc(doc.photo)}" alt="">` : "";
   }
-
   function entryHTML(top, dates, sub, descLines) {
     let h = `<div class="r-entry"><div class="r-entry-top"><span class="r-role">${esc(top)}</span>`;
     if (dates) h += `<span class="r-dates">${esc(dates)}</span>`;
@@ -358,15 +563,14 @@
     h += `</div>`;
     return h;
   }
-
   function sectionHTML(title, inner) {
-    return inner ? `<section class="r-section"><h3 class="r-h">${title}</h3>${inner}</section>` : "";
+    return inner ? `<section class="r-section"><h3 class="r-h">${esc(title)}</h3>${inner}</section>` : "";
   }
 
-  function buildSections() {
+  function buildSectionMap() {
     const doc = state(); const p = doc.personal; const s = {};
 
-    s.summary = p.summary ? sectionHTML("Summary", `<p class="r-summary">${esc(p.summary)}</p>`) : "";
+    s.summary = doc.show.summary && p.summary ? sectionHTML("Summary", `<p class="r-summary">${esc(p.summary)}</p>`) : "";
 
     s.experience = !doc.show.experience ? "" : sectionHTML("Experience",
       doc.experience.filter((e) => e.role || e.company)
@@ -387,33 +591,43 @@
         .map((e) => entryHTML(e.name, e.year || "", e.issuer || "", [])).join("") || "");
 
     const skills = splitList(doc.skills);
-    s.skills = skills.length ? sectionHTML("Skills", `<ul class="r-chips">${skills.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
+    s.skills = doc.show.skills && skills.length ? sectionHTML("Skills", `<ul class="r-chips">${skills.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
 
     const langs = splitList(doc.languages);
-    s.languages = langs.length ? sectionHTML("Languages", `<ul class="r-plainlist">${langs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
+    s.languages = doc.show.languages && langs.length ? sectionHTML("Languages", `<ul class="r-plainlist">${langs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
 
     const interests = splitList(doc.interests);
-    s.interests = interests.length ? sectionHTML("Interests", `<ul class="r-plainlist">${interests.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
+    s.interests = doc.show.interests && interests.length ? sectionHTML("Interests", `<ul class="r-plainlist">${interests.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
+
+    doc.customSections.forEach((cs) => {
+      if (!cs.show) { s["custom:" + cs.id] = ""; return; }
+      const inner = cs.items.filter((it) => it.heading || it.desc)
+        .map((it) => entryHTML(it.heading || "", it.dates || "", it.sub || "", splitLines(it.desc))).join("");
+      s["custom:" + cs.id] = sectionHTML(cs.title || "Section", inner);
+    });
 
     return s;
   }
 
+  function assemble(s, keys) { return keys.map((k) => s[k] || "").join(""); }
+
   function renderPreview() {
     const sheet = document.getElementById("resume-sheet");
     const doc = state(); const p = doc.personal;
-    sheet.className = `sheet template-${doc.template} font-${doc.font} size-${doc.size}`;
+    sheet.className = `sheet template-${doc.template} font-${doc.font} size-${doc.size}` + (doc.paperSize === "letter" ? " paper-letter" : "");
     sheet.style.setProperty("--accent", doc.accent);
 
     const hasContent = p.name || p.title || p.summary || doc.experience.length ||
-      doc.education.length || doc.projects.length || doc.skills;
+      doc.education.length || doc.projects.length || doc.skills || doc.customSections.length;
 
     if (!hasContent) {
-      sheet.innerHTML = `<div class="r-empty">Your resume preview will appear here.<br>Start on the left, or click <strong>Upload resume</strong> to import an existing one. ✍️</div>`;
+      sheet.innerHTML = `<div class="r-empty">Your resume preview will appear here.<br>Start on the left, or click <strong>Upload</strong> to import an existing one. ✍️</div>`;
       return;
     }
 
-    const s = buildSections();
+    const s = buildSectionMap();
     const isSidebar = doc.template === "sidebar";
+    const isCompact = doc.template === "compact";
     const header = `
       <header class="r-header">
         ${photoHTML()}
@@ -424,19 +638,16 @@
 
     let body;
     if (isSidebar) {
+      const mainKeys = doc.sectionOrder.filter((k) => !SIDEBAR_SIDE_KEYS.includes(k));
       const contact = contactHTML(p) ? sectionHTML("Contact", contactHTML(p)) : "";
-      body = `
-        <div class="r-body">
-          <aside class="r-side">${contact}${s.skills}${s.languages}${s.certifications}${s.interests}</aside>
-          <div class="r-main">${s.summary}${s.experience}${s.education}${s.projects}</div>
-        </div>`;
-    } else if (doc.template === "compact") {
-      body = `<div class="r-body">
-        <div class="r-main">${s.summary}${s.experience}${s.projects}</div>
-        <div class="r-side">${s.skills}${s.education}${s.certifications}${s.languages}${s.interests}</div>
-      </div>`;
+      const side = SIDEBAR_SIDE_KEYS.map((k) => s[k] || "").join("");
+      body = `<div class="r-body"><aside class="r-side">${contact}${side}</aside><div class="r-main">${assemble(s, mainKeys)}</div></div>`;
+    } else if (isCompact) {
+      const mainKeys = doc.sectionOrder.filter((k) => !COMPACT_SIDE_KEYS.includes(k));
+      const side = COMPACT_SIDE_KEYS.map((k) => s[k] || "").join("");
+      body = `<div class="r-body"><div class="r-main">${assemble(s, mainKeys)}</div><div class="r-side">${side}</div></div>`;
     } else {
-      body = `<div class="r-body">${s.summary}${s.experience}${s.education}${s.projects}${s.skills}${s.certifications}${s.languages}${s.interests}</div>`;
+      body = `<div class="r-body">${assemble(s, doc.sectionOrder)}</div>`;
     }
     sheet.innerHTML = header + body;
 
@@ -455,22 +666,18 @@
     c(!!p.email, "fail", p.email ? "Email is set" : "Add an email address");
     c(!!p.phone, "warn", p.phone ? "Phone number is set" : "Add a phone number");
     c(!!p.location, "warn", p.location ? "Location is set" : "Add a location (city, country)");
-
     c((p.summary || "").length >= 80, "warn",
       (p.summary || "").length >= 80 ? "Summary is a solid length" : "Write a 2–4 sentence summary (80+ chars)");
 
     const skillCount = splitList(doc.skills).length;
     c(skillCount >= 6, "warn", skillCount >= 6 ? `${skillCount} skills listed` : `List at least 6 relevant skills (${skillCount} so far)`);
 
-    c(doc.experience.filter((e) => e.role || e.company).length > 0, "fail",
-      doc.experience.filter((e) => e.role || e.company).length > 0 ? "Experience section has entries" : "Add at least one experience entry");
-
-    const bulletsOk = doc.experience.some((e) => splitLines(e.desc).length >= 2);
-    c(bulletsOk, "warn", bulletsOk ? "Experience bullets look good" : "Add 2+ bullet points per experience");
-
-    const hasNumbers = doc.experience.some((e) => /\d/.test(e.desc || ""));
-    c(hasNumbers, "warn", hasNumbers ? "Uses measurable results (numbers)" : "Quantify achievements (e.g. \"reduced X by 30%\")");
-
+    const expFilled = doc.experience.filter((e) => e.role || e.company).length;
+    c(expFilled > 0, "fail", expFilled > 0 ? "Experience section has entries" : "Add at least one experience entry");
+    c(doc.experience.some((e) => splitLines(e.desc).length >= 2), "warn",
+      doc.experience.some((e) => splitLines(e.desc).length >= 2) ? "Experience bullets look good" : "Add 2+ bullet points per experience");
+    c(doc.experience.some((e) => /\d/.test(e.desc || "")), "warn",
+      doc.experience.some((e) => /\d/.test(e.desc || "")) ? "Uses measurable results (numbers)" : "Quantify achievements (e.g. \"reduced X by 30%\")");
     c(doc.education.filter((e) => e.degree || e.school).length > 0, "warn",
       doc.education.filter((e) => e.degree || e.school).length > 0 ? "Education is filled in" : "Add your education");
 
@@ -483,22 +690,18 @@
   function renderAts() {
     const checks = runAts();
     const passed = checks.filter((x) => x.ok).length;
-    const total = checks.length;
-    const pct = Math.round((passed / total) * 100);
-
+    const pct = Math.round((passed / checks.length) * 100);
     const score = document.getElementById("ats-score");
     score.textContent = pct + "%";
     score.className = "ats-score " + (pct >= 80 ? "good" : pct >= 55 ? "ok" : "bad");
-
-    const list = document.getElementById("ats-list");
-    list.innerHTML = checks.map((chk) => {
+    document.getElementById("ats-list").innerHTML = checks.map((chk) => {
       const cls = chk.ok ? "pass" : chk.level;
       const icon = chk.ok ? "✓" : (chk.level === "fail" ? "✕" : "!");
       return `<li class="${cls}"><span>${icon}</span> ${esc(chk.text)}</li>`;
     }).join("");
   }
 
-  /* ---------------- Resumes dropdown (multiple docs) ---------------- */
+  /* ---------------- Resumes dropdown ---------------- */
 
   function renderResumesMenu() {
     document.getElementById("resume-current").textContent = state().name || "Untitled";
@@ -524,42 +727,50 @@
     dd.querySelectorAll("[data-switch]").forEach((btn) => btn.addEventListener("click", (e) => {
       if (e.target.closest("[data-rename], [data-delete]")) return;
       store.activeId = btn.dataset.switch;
-      save(); reloadUI(); dd.hidden = true;
+      save(); ensureHistory(store.activeId); reloadUI(); dd.hidden = true;
     }));
     dd.querySelectorAll("[data-rename]").forEach((btn) => btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const id = btn.dataset.rename;
-      const cur = store.docs[id].name;
-      const nn = prompt("Rename resume:", cur);
+      const nn = prompt("Rename resume:", store.docs[id].name);
       if (nn && nn.trim()) { store.docs[id].name = nn.trim(); save(); renderResumesMenu(); }
     }));
     dd.querySelectorAll("[data-delete]").forEach((btn) => btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const id = btn.dataset.delete;
       if (!confirm(`Delete "${store.docs[id].name}"?`)) return;
-      delete store.docs[id];
+      delete store.docs[id]; delete history[id];
       if (store.activeId === id) store.activeId = Object.keys(store.docs)[0];
       save(); reloadUI(); renderResumesMenu();
     }));
     dd.querySelector("[data-new]")?.addEventListener("click", () => {
       const id = "r" + Date.now();
       store.docs[id] = defaultDoc("Untitled Resume");
-      store.activeId = id; save(); reloadUI(); dd.hidden = true;
+      store.activeId = id; save(); ensureHistory(id); reloadUI(); dd.hidden = true;
     });
     dd.querySelector("[data-duplicate]")?.addEventListener("click", () => {
       const id = "r" + Date.now();
       store.docs[id] = JSON.parse(JSON.stringify(state()));
       store.docs[id].name = (store.docs[id].name || "Resume") + " (copy)";
-      store.activeId = id; save(); reloadUI(); dd.hidden = true;
+      store.activeId = id; save(); ensureHistory(id); reloadUI(); dd.hidden = true;
     });
   }
 
-  function bindResumesMenu() {
-    const btn = document.getElementById("btn-resumes");
-    const dd = document.getElementById("resumes-dropdown");
-    btn.addEventListener("click", () => { dd.hidden = !dd.hidden; if (!dd.hidden) renderResumesMenu(); });
+  function bindMenus() {
+    const pairs = [["btn-resumes", "resumes-dropdown"], ["btn-more", "more-dropdown"], ["btn-download", "download-dropdown"]];
+    pairs.forEach(([btnId, ddId]) => {
+      const btn = document.getElementById(btnId), dd = document.getElementById(ddId);
+      btn.addEventListener("click", () => {
+        const willOpen = dd.hidden;
+        pairs.forEach(([, id2]) => { document.getElementById(id2).hidden = true; });
+        dd.hidden = !willOpen;
+        if (!dd.hidden && ddId === "resumes-dropdown") renderResumesMenu();
+      });
+    });
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".resumes-menu")) dd.hidden = true;
+      pairs.forEach(([btnId, ddId]) => {
+        if (!e.target.closest(`#${btnId}`) && !e.target.closest(`#${ddId}`)) document.getElementById(ddId).hidden = true;
+      });
     });
   }
 
@@ -578,7 +789,6 @@
     document.getElementById("upload-progress").hidden = false;
     try {
       const { parsed } = await window.ResumeParser.parseFile(file);
-      // Merge into a NEW doc so we don't clobber current work.
       const id = "r" + Date.now();
       const doc = defaultDoc(file.name.replace(/\.(pdf|docx|txt)$/i, "") || "Imported Resume");
       Object.assign(doc.personal, parsed.personal);
@@ -588,7 +798,7 @@
       doc.certifications = parsed.certifications || [];
       doc.skills = parsed.skills || ""; doc.languages = parsed.languages || ""; doc.interests = parsed.interests || "";
       store.docs[id] = doc; store.activeId = id;
-      save(); reloadUI();
+      save(); ensureHistory(id); reloadUI();
       closeUpload();
       alert("✅ Imported! Please review the parsed sections — automatic parsing isn't perfect.");
     } catch (err) {
@@ -609,14 +819,9 @@
     drop.addEventListener("click", () => fileInput.click());
     ["dragover", "dragenter"].forEach((evt) => drop.addEventListener(evt, (e) => { e.preventDefault(); drop.classList.add("dragging"); }));
     ["dragleave", "drop"].forEach((evt) => drop.addEventListener(evt, () => drop.classList.remove("dragging")));
-    drop.addEventListener("drop", (e) => {
-      e.preventDefault();
-      const file = e.dataTransfer.files[0];
-      if (file) handleUploadedFile(file);
-    });
+    drop.addEventListener("drop", (e) => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file) handleUploadedFile(file); });
     fileInput.addEventListener("change", () => {
-      const file = fileInput.files[0];
-      fileInput.value = "";
+      const file = fileInput.files[0]; fileInput.value = "";
       if (file) handleUploadedFile(file);
     });
   }
@@ -630,9 +835,10 @@
   /* ---------------- Toolbar ---------------- */
 
   function bindToolbar() {
-    document.getElementById("btn-pdf").addEventListener("click", () => window.print());
+    document.getElementById("btn-pdf").addEventListener("click", () => { document.getElementById("download-dropdown").hidden = true; window.print(); });
 
     document.getElementById("btn-docx").addEventListener("click", async () => {
+      document.getElementById("download-dropdown").hidden = true;
       const btn = document.getElementById("btn-docx");
       const old = btn.textContent; btn.textContent = "Building…"; btn.disabled = true;
       try { await window.ResumeDocx.download(state()); }
@@ -641,6 +847,7 @@
     });
 
     document.getElementById("btn-export-json").addEventListener("click", () => {
+      document.getElementById("more-dropdown").hidden = true;
       const doc = state();
       const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
@@ -650,19 +857,20 @@
     });
 
     const fileInput = document.getElementById("import-file");
-    document.getElementById("btn-import").addEventListener("click", () => fileInput.click());
+    document.getElementById("btn-import").addEventListener("click", () => { document.getElementById("more-dropdown").hidden = true; fileInput.click(); });
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files[0]; if (!file) return;
       try {
         const data = JSON.parse(await file.text());
         const id = "r" + Date.now();
         store.docs[id] = Object.assign(defaultDoc(data.name || "Imported"), data);
-        store.activeId = id; save(); reloadUI();
+        store.activeId = id; save(); ensureHistory(id); reloadUI();
       } catch (_) { alert("That file doesn't look like a ResumeForge backup (.json)."); }
       fileInput.value = "";
     });
 
     document.getElementById("btn-clear").addEventListener("click", () => {
+      document.getElementById("more-dropdown").hidden = true;
       if (!confirm(`Erase the current resume "${state().name}"? This cannot be undone.`)) return;
       const id = store.activeId;
       store.docs[id] = defaultDoc(state().name);
@@ -671,6 +879,15 @@
 
     document.getElementById("btn-zoom-in").addEventListener("click", () => { zoom = Math.min(1.5, zoom + 0.1); applyZoom(); });
     document.getElementById("btn-zoom-out").addEventListener("click", () => { zoom = Math.max(0.4, zoom - 0.1); applyZoom(); });
+
+    document.getElementById("btn-undo").addEventListener("click", undo);
+    document.getElementById("btn-redo").addEventListener("click", redo);
+    document.addEventListener("keydown", (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    });
+
+    document.getElementById("btn-add-custom-section").addEventListener("click", addCustomSection);
   }
 
   /* ---------------- Reload UI from state ---------------- */
@@ -678,28 +895,30 @@
   function reloadUI() {
     refreshPersonalInputs();
     Object.keys(SECTIONS).forEach(renderSection);
-    refreshSectionToggles();
+    renderCustomSectionsPanels();
+    renderLayoutList();
     renderTemplatePicker();
     renderSwatches();
     refreshStyleControls();
     renderPreview();
     renderAts();
     renderResumesMenu();
+    updateUndoRedoButtons();
   }
 
-  /* Flush pending save before tab is closed. */
   window.addEventListener("pagehide", () => {
     if (!saveTimer) return;
     clearTimeout(saveTimer);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
   });
 
+  bindTheme();
   bindPersonal();
   bindAddButtons();
-  bindSectionToggles();
   bindStyleControls();
   bindToolbar();
-  bindResumesMenu();
+  bindMenus();
   bindUpload();
+  ensureHistory(store.activeId);
   reloadUI();
 })();

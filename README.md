@@ -7,26 +7,33 @@ No server, no accounts, no watermarks — your data never leaves your computer.
 
 ## ✨ Features
 
+- **Modern, elegant UI** — glass topbar, light/dark app theme (☀️/🌙, independent of
+  the resume's own template colors), smooth transitions
 - **12 professional templates** — Modern, **FAANG** (Deedy-style, ATS-friendly), Classic,
   Sidebar, Minimal, Elegant, Bold, **Executive**, **Creative**, **Tech (Dark)**,
   **Compact** (two-column), **Academic** (CV-style)
+- **⬇ One Download control** — a single button offers exactly two outputs: **PDF** and
+  **Word (.docx)**. Nothing else clutters it.
 - **📤 Upload an existing resume** — drop in a **PDF, DOCX, or TXT** file and it will
   parse your name, contact info, summary, work experience, education, projects,
   certifications, skills, and languages, all in the browser
+- **📐 Layout panel** — reorder every section (drag-free, just ↑/↓) and show/hide any
+  of them, including your own custom sections
+- **✨ Custom sections** — add sections like Awards, Publications, or Volunteer Work,
+  each with its own entries, reorderable alongside the built-in ones
+- **↶ Undo / redo** — Ctrl+Z / Ctrl+Shift+Z, plus toolbar buttons, per resume
+- **📄 Paper size** — A4 or US Letter, reflected in both the live preview and the DOCX
 - **✅ Live ATS check** — a real-time score with actionable checks (contact info,
   quantifiable bullets, skill count, and more)
 - **📚 Multiple resumes** — save, name, duplicate, and switch between as many resumes
   as you want (great for tailoring one per job application)
 - **🖼 Optional profile photo** — for templates that use it
-- **👁 Section visibility** — hide/show experience, education, projects, or certifications
-  per resume
-- **Live preview** — pixel-accurate A4 preview with zoom that updates as you type
+- **Live preview** — pixel-accurate preview with zoom that updates as you type
 - **Customizable style** — 6 preset accents + custom color picker, 3 font styles, 3 sizes
 - **Reorder & manage entries** — move any entry up/down or delete
 - **Auto-save** — everything is stored in your browser (localStorage) as you type
-- **Backup / Import** — export/import individual resumes as `.json`
-- **Download as PDF** — pixel-perfect via the browser's print-to-PDF
-- **Download as DOCX** — a real, editable Word document generated in the browser
+- **Backup / Import** — export/import individual resumes as `.json` (tucked into the
+  "⋯ More" menu, separate from the Download control)
 - **100% offline-capable** — every library (pdf.js, mammoth, docx.js) is vendored;
   no CDN, no tracking, no account, no upload
 
@@ -56,9 +63,11 @@ Open `index.html` directly in your browser — everything works offline.
 
 ## 📥 Downloading your resume
 
-- **PDF** — click **⬇ PDF** → browser print dialog opens with only the resume; choose
-  *"Save as PDF"*. Set margins to "None" for best results.
-- **DOCX** — click **⬇ DOCX** for an editable Word document.
+Click **⬇ Download** in the top bar and pick one:
+
+- **PDF** — browser print dialog opens with only the resume; choose *"Save as PDF"*.
+  Set margins to "None" for best results.
+- **Word (.docx)** — a fully editable Word document, generated in the browser.
 
 ## 🔒 Privacy
 

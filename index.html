@@ -4,26 +4,60 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ResumeForge — Free Resume Builder</title>
-<meta name="description" content="Free resume builder with 10+ professional templates including FAANG-friendly. Upload an existing resume to auto-fill, live preview, download as PDF or DOCX. No sign-up.">
+<meta name="description" content="Free resume builder with 12 elegant templates including FAANG-friendly. Upload an existing resume to auto-fill, live preview, download as PDF or Word.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/templates.css">
+<script>
+  try {
+    var t = localStorage.getItem("resumeforge.theme");
+    if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) {
+      document.documentElement.dataset.theme = "dark";
+    }
+  } catch (_) {}
+</script>
 </head>
 <body>
 
 <header class="topbar">
-  <div class="brand">📄 <strong>ResumeForge</strong> <span class="tag">free forever</span></div>
+  <div class="brand">
+    <span class="brand-mark">✦</span>
+    <strong>ResumeForge</strong>
+    <span class="tag">free forever</span>
+  </div>
+
   <div class="topbar-actions">
-    <div class="resumes-menu">
-      <button id="btn-resumes" class="btn ghost" title="Switch between saved resumes">📚 <span id="resume-current">My Resume</span> ▾</button>
+    <div class="menu">
+      <button id="btn-resumes" class="btn ghost" title="Switch between saved resumes">
+        <span id="resume-current">My Resume</span> <span class="caret">▾</span>
+      </button>
       <div id="resumes-dropdown" class="dropdown" hidden></div>
     </div>
-    <button id="btn-upload" class="btn ghost" title="Upload an existing resume to auto-fill">⬆ Upload resume</button>
-    <button id="btn-import" class="btn ghost" title="Load a .json backup">Import</button>
-    <button id="btn-export-json" class="btn ghost" title="Save your data as a .json file">Backup</button>
-    <button id="btn-clear" class="btn ghost danger" title="Erase all data">Clear</button>
-    <button id="btn-docx" class="btn secondary">⬇ DOCX</button>
-    <button id="btn-pdf" class="btn primary">⬇ PDF</button>
+
+    <button id="btn-undo" class="btn icon" title="Undo (Ctrl+Z)" disabled>↶</button>
+    <button id="btn-redo" class="btn icon" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>
+
+    <button id="btn-upload" class="btn ghost" title="Upload an existing resume to auto-fill">⬆ Upload</button>
+
+    <div class="menu">
+      <button id="btn-more" class="btn icon" title="More options">⋯</button>
+      <div id="more-dropdown" class="dropdown" hidden>
+        <button class="dropdown-item" id="btn-import">📂 Import backup (.json)</button>
+        <button class="dropdown-item" id="btn-export-json">💾 Backup this resume (.json)</button>
+        <div class="dropdown-sep"></div>
+        <button class="dropdown-item danger" id="btn-clear">🗑 Clear this resume</button>
+      </div>
+    </div>
+
+    <button id="btn-theme" class="btn icon" title="Toggle light/dark app theme">🌙</button>
+
+    <div class="menu">
+      <button id="btn-download" class="btn primary" title="Download your resume">⬇ Download <span class="caret">▾</span></button>
+      <div id="download-dropdown" class="dropdown align-right" hidden>
+        <button class="dropdown-item" id="btn-pdf">📄 PDF</button>
+        <button class="dropdown-item" id="btn-docx">📝 Word (.docx)</button>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -36,9 +70,9 @@
       <h2 class="panel-title">🎨 Template &amp; Style</h2>
       <div class="template-grid" id="template-grid"></div>
       <div class="style-row">
-        <label>Accent color</label>
+        <label>Accent</label>
         <div class="swatches" id="swatches"></div>
-        <input type="color" id="accent-custom" title="Custom color" value="#2563eb">
+        <input type="color" id="accent-custom" title="Custom color" value="#4f46e5">
       </div>
       <div class="style-row">
         <label>Font</label>
@@ -47,7 +81,7 @@
           <option value="serif">Classic (Serif)</option>
           <option value="mixed">Mixed (Serif headings)</option>
         </select>
-        <label style="margin-left:12px">Size</label>
+        <label style="margin-left:auto">Size</label>
         <select id="size-select">
           <option value="small">Compact</option>
           <option value="normal" selected>Normal</option>
@@ -55,10 +89,21 @@
         </select>
       </div>
       <div class="style-row">
-        <label><input type="checkbox" id="show-photo"> Show profile photo</label>
-        <label id="photo-picker" hidden><input type="file" id="photo-file" accept="image/*" hidden><button type="button" class="btn ghost" id="btn-photo-choose">Choose photo…</button></label>
-        <button type="button" class="btn ghost" id="btn-photo-clear" hidden>Remove</button>
+        <label>Paper</label>
+        <select id="paper-select">
+          <option value="a4">A4</option>
+          <option value="letter">US Letter</option>
+        </select>
+        <label class="check-inline" style="margin-left:auto"><input type="checkbox" id="show-photo"> Photo</label>
+        <label id="photo-picker" hidden><input type="file" id="photo-file" accept="image/*" hidden><button type="button" class="btn ghost sm" id="btn-photo-choose">Choose…</button></label>
+        <button type="button" class="btn ghost sm" id="btn-photo-clear" hidden>✕</button>
       </div>
+    </div>
+
+    <div class="panel" data-panel="layout">
+      <h2 class="panel-title">📐 Layout <small class="muted">reorder &amp; show/hide sections</small></h2>
+      <div id="layout-list" class="layout-list"></div>
+      <button class="btn add" id="btn-add-custom-section">+ Add custom section</button>
     </div>
 
     <div class="panel" data-panel="ats">
@@ -82,25 +127,25 @@
     </div>
 
     <div class="panel" data-panel="experience">
-      <h2 class="panel-title">💼 Work Experience <label class="hide-toggle"><input type="checkbox" data-hide="experience" checked> show</label></h2>
+      <h2 class="panel-title">💼 Work Experience</h2>
       <div id="list-experience" class="entry-list"></div>
       <button class="btn add" data-add="experience">+ Add experience</button>
     </div>
 
     <div class="panel" data-panel="education">
-      <h2 class="panel-title">🎓 Education <label class="hide-toggle"><input type="checkbox" data-hide="education" checked> show</label></h2>
+      <h2 class="panel-title">🎓 Education</h2>
       <div id="list-education" class="entry-list"></div>
       <button class="btn add" data-add="education">+ Add education</button>
     </div>
 
     <div class="panel" data-panel="projects">
-      <h2 class="panel-title">🚀 Projects <label class="hide-toggle"><input type="checkbox" data-hide="projects" checked> show</label></h2>
+      <h2 class="panel-title">🚀 Projects</h2>
       <div id="list-projects" class="entry-list"></div>
       <button class="btn add" data-add="projects">+ Add project</button>
     </div>
 
     <div class="panel" data-panel="certifications">
-      <h2 class="panel-title">📜 Certifications <label class="hide-toggle"><input type="checkbox" data-hide="certifications" checked> show</label></h2>
+      <h2 class="panel-title">📜 Certifications</h2>
       <div id="list-certifications" class="entry-list"></div>
       <button class="btn add" data-add="certifications">+ Add certification</button>
     </div>
@@ -118,6 +163,8 @@
       </div>
     </div>
 
+    <div id="custom-sections-host"></div>
+
     <p class="autosave-note" id="save-status">✓ Everything you type is saved automatically in your browser.</p>
   </section>
 
@@ -126,9 +173,9 @@
     <div class="preview-toolbar">
       <span id="preview-template-name">Template: Modern</span>
       <div>
-        <button class="btn ghost" id="btn-zoom-out">−</button>
+        <button class="btn ghost sm" id="btn-zoom-out">−</button>
         <span id="zoom-label">100%</span>
-        <button class="btn ghost" id="btn-zoom-in">+</button>
+        <button class="btn ghost sm" id="btn-zoom-in">+</button>
       </div>
     </div>
     <div class="preview-scroll">
@@ -148,7 +195,7 @@
   <div class="modal-card">
     <div class="modal-head">
       <strong>⬆ Import an existing resume</strong>
-      <button class="btn ghost" id="btn-upload-close">✕</button>
+      <button class="btn icon" id="btn-upload-close">✕</button>
     </div>
     <div id="upload-body" class="modal-body">
       <div class="drop-zone" id="drop-zone">
