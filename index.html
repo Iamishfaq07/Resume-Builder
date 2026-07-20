@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ResumeForge — Free Resume Builder</title>
+<meta name="description" content="Free resume builder with professional templates. Live preview, autosave, and download as PDF or DOCX. No sign-up, no watermark.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/templates.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">📄 <strong>ResumeForge</strong> <span class="tag">free forever</span></div>
+  <div class="topbar-actions">
+    <button id="btn-import" class="btn ghost" title="Load a previously saved .json file">Import</button>
+    <button id="btn-export-json" class="btn ghost" title="Save your data as a .json file">Backup</button>
+    <button id="btn-clear" class="btn ghost danger" title="Erase all data">Clear</button>
+    <button id="btn-docx" class="btn secondary">⬇ DOCX</button>
+    <button id="btn-pdf" class="btn primary">⬇ PDF</button>
+  </div>
+</header>
+
+<main class="workspace">
+
+  <!-- ===================== EDITOR ===================== -->
+  <section class="editor" id="editor">
+
+    <div class="panel" data-panel="template">
+      <h2 class="panel-title">🎨 Template &amp; Style</h2>
+      <div class="template-grid" id="template-grid"></div>
+      <div class="style-row">
+        <label>Accent color</label>
+        <div class="swatches" id="swatches"></div>
+        <input type="color" id="accent-custom" title="Custom color" value="#2563eb">
+      </div>
+      <div class="style-row">
+        <label>Font</label>
+        <select id="font-select">
+          <option value="sans">Modern (Sans-serif)</option>
+          <option value="serif">Classic (Serif)</option>
+          <option value="mixed">Mixed (Serif headings)</option>
+        </select>
+        <label style="margin-left:12px">Size</label>
+        <select id="size-select">
+          <option value="small">Compact</option>
+          <option value="normal" selected>Normal</option>
+          <option value="large">Large</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="personal">
+      <h2 class="panel-title">👤 Personal Info</h2>
+      <div class="grid-2">
+        <div class="field"><label>Full name</label><input id="f-name" placeholder="Jane Doe"></div>
+        <div class="field"><label>Job title</label><input id="f-title" placeholder="Senior Software Engineer"></div>
+        <div class="field"><label>Email</label><input id="f-email" type="email" placeholder="jane@example.com"></div>
+        <div class="field"><label>Phone</label><input id="f-phone" placeholder="+1 555 123 4567"></div>
+        <div class="field"><label>Location</label><input id="f-location" placeholder="San Francisco, CA"></div>
+        <div class="field"><label>Website / LinkedIn</label><input id="f-website" placeholder="linkedin.com/in/janedoe"></div>
+      </div>
+      <div class="field"><label>Professional summary</label>
+        <textarea id="f-summary" rows="4" placeholder="A short 2–4 sentence pitch about who you are and what you bring…"></textarea>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="experience">
+      <h2 class="panel-title">💼 Work Experience</h2>
+      <div id="list-experience" class="entry-list"></div>
+      <button class="btn add" data-add="experience">+ Add experience</button>
+    </div>
+
+    <div class="panel" data-panel="education">
+      <h2 class="panel-title">🎓 Education</h2>
+      <div id="list-education" class="entry-list"></div>
+      <button class="btn add" data-add="education">+ Add education</button>
+    </div>
+
+    <div class="panel" data-panel="projects">
+      <h2 class="panel-title">🚀 Projects</h2>
+      <div id="list-projects" class="entry-list"></div>
+      <button class="btn add" data-add="projects">+ Add project</button>
+    </div>
+
+    <div class="panel" data-panel="certifications">
+      <h2 class="panel-title">📜 Certifications</h2>
+      <div id="list-certifications" class="entry-list"></div>
+      <button class="btn add" data-add="certifications">+ Add certification</button>
+    </div>
+
+    <div class="panel" data-panel="skills">
+      <h2 class="panel-title">🛠 Skills &amp; Languages</h2>
+      <div class="field"><label>Skills <small>(comma separated)</small></label>
+        <textarea id="f-skills" rows="2" placeholder="JavaScript, React, Node.js, SQL, Git"></textarea>
+      </div>
+      <div class="field"><label>Languages <small>(comma separated)</small></label>
+        <input id="f-languages" placeholder="English (Native), Spanish (Fluent)">
+      </div>
+      <div class="field"><label>Interests <small>(optional, comma separated)</small></label>
+        <input id="f-interests" placeholder="Photography, Chess, Hiking">
+      </div>
+    </div>
+
+    <p class="autosave-note" id="save-status">✓ Everything you type is saved automatically in your browser.</p>
+  </section>
+
+  <!-- ===================== PREVIEW ===================== -->
+  <section class="preview-pane">
+    <div class="preview-toolbar">
+      <span id="preview-template-name">Template: Modern</span>
+      <div>
+        <button class="btn ghost" id="btn-zoom-out">−</button>
+        <span id="zoom-label">100%</span>
+        <button class="btn ghost" id="btn-zoom-in">+</button>
+      </div>
+    </div>
+    <div class="preview-scroll">
+      <div id="resume-sheet" class="sheet template-modern">
+        <!-- rendered by app.js -->
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<input type="file" id="import-file" accept="application/json" hidden>
+
+<script src="vendor/docx.umd.js" defer></script>
+<script src="js/docx-export.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>
