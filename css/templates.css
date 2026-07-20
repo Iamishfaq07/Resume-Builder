@@ -1,0 +1,164 @@
+/* ===== ResumeForge — resume template styles =====
+   The rendered resume DOM:
+   .sheet > .r-header (+ name/title/contact)
+          > .r-body > .r-main / .r-side
+   Each section: .r-section > h3.r-h + entries/lists
+*/
+
+.sheet {
+  --accent: #2563eb;
+  --r-ink: #1e293b;
+  --r-muted: #64748b;
+  --r-line: #e2e8f0;
+  --r-fs: 10.5pt;
+  color: var(--r-ink);
+  font-size: var(--r-fs);
+  line-height: 1.45;
+  padding: 14mm 15mm;
+}
+
+/* font variants */
+.sheet.font-sans { font-family: "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif; }
+.sheet.font-serif { font-family: Georgia, "Times New Roman", serif; }
+.sheet.font-mixed { font-family: "Segoe UI", -apple-system, Arial, sans-serif; }
+.sheet.font-mixed .r-name, .sheet.font-mixed .r-h { font-family: Georgia, "Times New Roman", serif; }
+
+/* size variants */
+.sheet.size-small  { --r-fs: 9.5pt; }
+.sheet.size-normal { --r-fs: 10.5pt; }
+.sheet.size-large  { --r-fs: 11.5pt; }
+
+/* ---------- shared building blocks ---------- */
+.r-name { font-size: 2.3em; font-weight: 800; line-height: 1.15; margin: 0; }
+.r-title { font-size: 1.15em; font-weight: 500; color: var(--accent); margin: 2px 0 0; }
+.r-contact { margin-top: 6px; font-size: .92em; color: var(--r-muted); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.r-contact span { white-space: nowrap; }
+
+.r-section { margin-top: 14px; }
+.r-h {
+  font-size: .95em; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--accent); margin: 0 0 8px;
+  border-bottom: 1.5px solid var(--r-line); padding-bottom: 3px;
+}
+.r-summary { margin: 0; }
+
+.r-entry { margin-bottom: 10px; break-inside: avoid; }
+.r-entry:last-child { margin-bottom: 0; }
+.r-entry-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.r-role { font-weight: 700; }
+.r-dates { font-size: .9em; color: var(--r-muted); white-space: nowrap; }
+.r-sub { font-size: .95em; color: var(--r-muted); font-style: italic; }
+.r-desc { margin: 4px 0 0; padding-left: 16px; }
+.r-desc li { margin-bottom: 2px; }
+.r-desc-p { margin: 4px 0 0; }
+
+.r-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.r-chips li {
+  background: color-mix(in srgb, var(--accent) 10%, white);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, white);
+  color: var(--r-ink);
+  padding: 2px 9px; border-radius: 999px; font-size: .88em;
+}
+.r-plainlist { margin: 0; padding-left: 16px; }
+.r-plainlist li { margin-bottom: 2px; }
+
+.r-body { display: block; }
+
+/* =========================================================
+   MODERN — accent header band, single column
+========================================================= */
+.template-modern .r-header {
+  background: var(--accent); color: #fff;
+  margin: -14mm -15mm 0; padding: 12mm 15mm 8mm;
+}
+.template-modern .r-title { color: rgba(255,255,255,.92); }
+.template-modern .r-contact { color: rgba(255,255,255,.85); }
+
+/* =========================================================
+   CLASSIC — centered header, understated rules
+========================================================= */
+.template-classic .r-header { text-align: center; border-bottom: 2.5px solid var(--r-ink); padding-bottom: 10px; }
+.template-classic .r-title { color: var(--r-ink); font-style: italic; }
+.template-classic .r-contact { justify-content: center; }
+.template-classic .r-h { color: var(--r-ink); border-bottom-color: var(--r-ink); }
+.template-classic .r-chips li { background: transparent; border-color: var(--r-muted); border-radius: 3px; }
+
+/* =========================================================
+   SIDEBAR — dark left column with skills/contact
+========================================================= */
+.template-sidebar { padding: 0; display: flex; flex-direction: column; }
+.template-sidebar .r-body {
+  display: grid; grid-template-columns: 64mm 1fr; flex: 1;
+}
+.template-sidebar .r-side {
+  background: color-mix(in srgb, var(--accent) 88%, black);
+  color: #f1f5f9; padding: 14mm 8mm; order: -1;
+}
+.template-sidebar .r-side .r-h { color: #fff; border-bottom-color: rgba(255,255,255,.3); }
+.template-sidebar .r-side .r-chips li { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); color: #fff; }
+.template-sidebar .r-side .r-sub, .template-sidebar .r-side .r-dates { color: rgba(255,255,255,.7); }
+.template-sidebar .r-main { padding: 14mm 12mm; }
+.template-sidebar .r-header { padding: 12mm 12mm 8mm 12mm; border-bottom: 3px solid var(--accent); }
+.template-sidebar .r-side .r-contact { flex-direction: column; gap: 5px; color: rgba(255,255,255,.85); }
+.template-sidebar .r-side .r-contact span { white-space: normal; }
+
+/* =========================================================
+   MINIMAL — airy, no rules, lots of whitespace
+========================================================= */
+.template-minimal { padding: 18mm 18mm; }
+.template-minimal .r-name { font-weight: 300; font-size: 2.6em; letter-spacing: .01em; }
+.template-minimal .r-title { color: var(--r-muted); }
+.template-minimal .r-h {
+  border-bottom: none; color: var(--r-ink); letter-spacing: .18em; font-size: .85em;
+}
+.template-minimal .r-section { margin-top: 18px; }
+.template-minimal .r-chips li { background: #f1f5f9; border-color: #f1f5f9; }
+
+/* =========================================================
+   ELEGANT — serif feel, centered, thin gold-ish rules
+========================================================= */
+.template-elegant { font-family: Georgia, "Times New Roman", serif; }
+.template-elegant .r-header { text-align: center; }
+.template-elegant .r-name { font-weight: 600; letter-spacing: .04em; }
+.template-elegant .r-title { letter-spacing: .12em; text-transform: uppercase; font-size: .95em; }
+.template-elegant .r-contact { justify-content: center; }
+.template-elegant .r-h {
+  text-align: center; border-bottom: none; position: relative; letter-spacing: .2em;
+}
+.template-elegant .r-h::after {
+  content: ""; display: block; width: 46px; height: 1.5px;
+  background: var(--accent); margin: 5px auto 0;
+}
+.template-elegant .r-chips { justify-content: center; }
+.template-elegant .r-chips li { border-radius: 2px; }
+
+/* =========================================================
+   BOLD — dark header block, strong accent
+========================================================= */
+.template-bold .r-header {
+  background: #0f172a; color: #fff;
+  margin: -14mm -15mm 0; padding: 13mm 15mm 9mm;
+  border-bottom: 5px solid var(--accent);
+}
+.template-bold .r-name { text-transform: uppercase; letter-spacing: .03em; }
+.template-bold .r-title { color: var(--accent); font-weight: 700; }
+.template-bold .r-contact { color: rgba(255,255,255,.8); }
+.template-bold .r-h {
+  background: color-mix(in srgb, var(--accent) 12%, white);
+  border-bottom: none; border-left: 4px solid var(--accent);
+  padding: 4px 8px; color: var(--r-ink);
+}
+
+/* two-column body for non-sidebar templates that opt in */
+.cols .r-body { display: grid; grid-template-columns: 1fr 58mm; gap: 0 10mm; }
+
+/* placeholder shown when the resume is empty */
+.r-empty {
+  color: var(--r-muted); text-align: center; padding-top: 60mm; font-size: 1.1em;
+}
+
+@media print {
+  .sheet { padding: 12mm 14mm; }
+  .template-sidebar { padding: 0; }
+  .r-section, .r-entry { break-inside: avoid; }
+}
