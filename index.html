@@ -37,12 +37,11 @@
     <button id="btn-undo" class="btn icon" title="Undo (Ctrl+Z)" disabled>↶</button>
     <button id="btn-redo" class="btn icon" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>
 
-    <button id="btn-upload" class="btn ghost" title="Upload an existing resume to auto-fill">⬆ Upload</button>
+    <button id="btn-upload" class="btn ghost" title="Import a resume file (PDF, DOCX, RTF, TXT) or a ResumeForge backup (.json)">⬆ Import</button>
 
     <div class="menu">
       <button id="btn-more" class="btn icon" title="More options">⋯</button>
       <div id="more-dropdown" class="dropdown" hidden>
-        <button class="dropdown-item" id="btn-import">📂 Import backup (.json)</button>
         <button class="dropdown-item" id="btn-export-json">💾 Backup this resume (.json)</button>
         <div class="dropdown-sep"></div>
         <button class="dropdown-item danger" id="btn-clear">🗑 Clear this resume</button>
@@ -187,26 +186,58 @@
 
 </main>
 
-<input type="file" id="import-file" accept="application/json" hidden>
-<input type="file" id="upload-file" accept=".pdf,.docx,.txt" hidden>
+<input type="file" id="upload-file" accept=".pdf,.docx,.rtf,.txt,.json" hidden>
 
-<!-- Upload modal -->
+<!-- Import modal -->
 <div id="upload-modal" class="modal" hidden>
-  <div class="modal-card">
+  <div class="modal-card modal-card-wide">
     <div class="modal-head">
-      <strong>⬆ Import an existing resume</strong>
+      <strong>⬆ Import a resume</strong>
       <button class="btn icon" id="btn-upload-close">✕</button>
     </div>
     <div id="upload-body" class="modal-body">
       <div class="drop-zone" id="drop-zone">
         <div class="drop-icon">📥</div>
-        <p><strong>Drop a resume here</strong>, or <a href="#" id="btn-pick-file">choose a file</a></p>
-        <p class="muted">PDF, DOCX, or TXT — parsed entirely in your browser. Nothing uploaded.</p>
+        <p><strong>Drop a file here</strong>, or <a href="#" id="btn-pick-file">choose a file</a></p>
+        <p class="muted">PDF, DOCX, RTF, or TXT resumes are parsed and pre-filled.
+          A ResumeForge <strong>.json</strong> backup is restored as-is. Everything happens in your browser — nothing is uploaded.</p>
       </div>
-      <p class="muted small">We do our best to read your existing resume, but you'll usually want to review and tidy the parsed sections before downloading.</p>
     </div>
     <div id="upload-progress" class="modal-body" hidden>
-      <p>⏳ Reading your resume…</p>
+      <p>⏳ Reading your file…</p>
+    </div>
+    <div id="upload-review" class="modal-body" hidden>
+      <p class="review-lead" id="upload-review-lead">Here's what we found:</p>
+      <div id="upload-review-summary" class="review-summary"></div>
+      <details id="upload-review-rawwrap" class="review-raw">
+        <summary>Raw extracted text</summary>
+        <pre id="upload-review-raw"></pre>
+      </details>
+      <p class="muted small">Parsing isn't perfect — you'll be able to review and tidy every field after importing.</p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-review-cancel">Cancel</button>
+        <button class="btn primary" id="btn-review-apply">Import as new resume</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Template preview modal -->
+<div id="template-preview-modal" class="modal" hidden>
+  <div class="modal-card modal-card-wide">
+    <div class="modal-head">
+      <strong id="template-preview-name">Preview</strong>
+      <button class="btn icon" id="btn-template-preview-close">✕</button>
+    </div>
+    <div class="modal-body template-preview-body">
+      <div class="template-preview-frame">
+        <div id="template-preview-sheet" class="sheet template-modern"></div>
+      </div>
+      <p class="muted small" id="template-preview-note"></p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-template-preview-cancel">Close</button>
+        <button class="btn primary" id="btn-template-preview-use">Use this template</button>
+      </div>
     </div>
   </div>
 </div>

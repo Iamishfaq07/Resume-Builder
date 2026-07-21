@@ -42,12 +42,32 @@
 
   async function txtToText(file) { return await file.text(); }
 
+  // Minimal RTF stripper: good enough for the plain-text resumes most RTF
+  // exporters produce (no embedded images/objects).
+  function rtfToText(raw) {
+    let text = raw;
+    text = text.replace(/\{\\\*[^{}]*\}/g, ""); // drop \*-marked destination groups
+    text = text.replace(/\{\\(fonttbl|colortbl|stylesheet|info|generator)[^{}]*(\{[^{}]*\}[^{}]*)*\}/gi, "");
+    text = text.replace(/\\par[d]?\b ?/g, "\n");
+    text = text.replace(/\\tab\b ?/g, "\t");
+    text = text.replace(/\\'([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    text = text.replace(/\\u(-?\d+)\d*\??/g, (_, code) => String.fromCharCode(((parseInt(code, 10) + 65536) % 65536)));
+    text = text.replace(/\\[a-zA-Z]+-?\d* ?/g, "");
+    text = text.replace(/[{}]/g, "");
+    text = text.replace(/\\\\/g, "\\");
+    return text.replace(/\r/g, "").replace(/\n{3,}/g, "\n\n");
+  }
+  async function rtfFileToText(file) { return rtfToText(await file.text()); }
+
   async function extractText(file) {
     const name = file.name.toLowerCase();
     if (name.endsWith(".pdf")) return pdfToText(file);
     if (name.endsWith(".docx")) return docxToText(file);
+    if (name.endsWith(".rtf")) return rtfFileToText(file);
     if (name.endsWith(".txt")) return txtToText(file);
-    // Try DOCX (zip magic) or fall back to text.
+    // Sniff by content when the extension is missing or wrong.
+    const head = await file.slice(0, 8).text().catch(() => "");
+    if (head.startsWith("{\\rtf")) return rtfFileToText(file);
     const first = new Uint8Array(await file.slice(0, 4).arrayBuffer());
     if (first[0] === 0x50 && first[1] === 0x4b) return docxToText(file);
     if (first[0] === 0x25 && first[1] === 0x50) return pdfToText(file);

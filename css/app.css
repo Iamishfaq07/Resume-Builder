@@ -341,10 +341,51 @@ body {
   width: 100%; max-width: 520px; overflow: hidden;
   animation: pop .16s var(--ease);
 }
+.modal-card-wide { max-width: 640px; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--line); }
-.modal-body { padding: 20px; }
+.modal-body { padding: 20px; max-height: 78vh; overflow-y: auto; }
 .muted { color: var(--muted); }
 .muted.small { font-size: 12.5px; margin-top: 14px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+/* ---- Import review ---- */
+.review-lead { font-weight: 700; margin: 0 0 12px; }
+.review-summary {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 14px; font-size: 13.5px;
+}
+.review-summary .full { grid-column: 1 / -1; }
+.review-summary dt { color: var(--muted); font-weight: 600; font-size: 12px; margin-bottom: 2px; }
+.review-summary dd { margin: 0; }
+.review-raw { margin-top: 12px; font-size: 12.5px; }
+.review-raw summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.review-raw pre {
+  white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow-y: auto;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 12px; margin-top: 8px; font-size: 12px; color: var(--muted);
+}
+
+/* ---- Template preview modal ---- */
+.template-preview-body { display: flex; flex-direction: column; align-items: center; }
+.template-preview-frame {
+  width: 100%; max-height: 60vh; overflow: auto;
+  background: var(--bg); border-radius: var(--radius-sm); border: 1px solid var(--line);
+  display: flex; justify-content: center; padding: 20px;
+}
+.template-preview-frame .sheet {
+  width: 210mm; min-height: 297mm; transform: scale(.62); transform-origin: top center;
+  margin-bottom: -110mm; box-shadow: var(--shadow-lg);
+}
+.template-card { position: relative; }
+.template-card .preview-eye {
+  position: absolute; top: 4px; right: 4px; z-index: 2;
+  width: 22px; height: 22px; border-radius: 50%; border: none;
+  background: rgba(20,22,43,.55); color: #fff; font-size: 11px; cursor: pointer;
+  display: grid; place-items: center; opacity: 0; transition: opacity .12s;
+}
+.template-card:hover .preview-eye { opacity: 1; }
+.template-card .preview-eye:hover { background: var(--brand); }
 
 .drop-zone {
   border: 2px dashed var(--line); border-radius: var(--radius); background: var(--panel-2);

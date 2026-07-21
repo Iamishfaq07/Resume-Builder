@@ -479,11 +479,15 @@
     const grid = document.getElementById("template-grid");
     grid.innerHTML = "";
     TEMPLATES.forEach((t) => {
-      const card = document.createElement("button");
-      card.type = "button";
+      const card = document.createElement("div");
       card.className = "template-card" + (state().template === t.id ? " active" : "");
-      card.innerHTML = `<div class="template-thumb thumb-${t.id}"></div>${t.name}`;
-      card.onclick = () => { state().template = t.id; save(); renderTemplatePicker(); renderPreview(); };
+      card.setAttribute("role", "button");
+      card.tabIndex = 0;
+      card.innerHTML = `<button type="button" class="preview-eye" title="Preview ${esc(t.name)}">🔍</button><div class="template-thumb thumb-${t.id}"></div>${t.name}`;
+      const apply = () => { state().template = t.id; save(); renderTemplatePicker(); renderPreview(); };
+      card.onclick = apply;
+      card.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); apply(); } };
+      card.querySelector(".preview-eye").addEventListener("click", (e) => { e.stopPropagation(); openTemplatePreview(t.id); });
       grid.appendChild(card);
     });
   }
@@ -549,8 +553,7 @@
     const bits = [p.email, p.phone, p.location, p.website].filter(Boolean);
     return bits.length ? `<div class="r-contact">${bits.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : "";
   }
-  function photoHTML() {
-    const doc = state();
+  function photoHTML(doc) {
     return doc.photo ? `<img class="r-photo" src="${esc(doc.photo)}" alt="">` : "";
   }
   function entryHTML(top, dates, sub, descLines) {
@@ -567,8 +570,8 @@
     return inner ? `<section class="r-section"><h3 class="r-h">${esc(title)}</h3>${inner}</section>` : "";
   }
 
-  function buildSectionMap() {
-    const doc = state(); const p = doc.personal; const s = {};
+  function buildSectionMap(doc) {
+    const p = doc.personal; const s = {};
 
     s.summary = doc.show.summary && p.summary ? sectionHTML("Summary", `<p class="r-summary">${esc(p.summary)}</p>`) : "";
 
@@ -611,26 +614,26 @@
 
   function assemble(s, keys) { return keys.map((k) => s[k] || "").join(""); }
 
-  function renderPreview() {
-    const sheet = document.getElementById("resume-sheet");
-    const doc = state(); const p = doc.personal;
-    sheet.className = `sheet template-${doc.template} font-${doc.font} size-${doc.size}` + (doc.paperSize === "letter" ? " paper-letter" : "");
-    sheet.style.setProperty("--accent", doc.accent);
+  function docHasContent(doc) {
+    const p = doc.personal;
+    return !!(p.name || p.title || p.summary || doc.experience.length ||
+      doc.education.length || doc.projects.length || doc.skills || doc.customSections.length);
+  }
 
-    const hasContent = p.name || p.title || p.summary || doc.experience.length ||
-      doc.education.length || doc.projects.length || doc.skills || doc.customSections.length;
-
-    if (!hasContent) {
-      sheet.innerHTML = `<div class="r-empty">Your resume preview will appear here.<br>Start on the left, or click <strong>Upload</strong> to import an existing one. ✍️</div>`;
-      return;
+  // Pure: builds the sheet's inner HTML for any doc-shaped object. Used by both
+  // the live preview and the template preview modal.
+  function buildSheetHTML(doc) {
+    const p = doc.personal;
+    if (!docHasContent(doc)) {
+      return `<div class="r-empty">Your resume preview will appear here.<br>Start on the left, or click <strong>Import</strong> to bring in an existing one. ✍️</div>`;
     }
 
-    const s = buildSectionMap();
+    const s = buildSectionMap(doc);
     const isSidebar = doc.template === "sidebar";
     const isCompact = doc.template === "compact";
     const header = `
       <header class="r-header">
-        ${photoHTML()}
+        ${photoHTML(doc)}
         <h1 class="r-name">${esc(p.name || "Your Name")}</h1>
         ${p.title ? `<p class="r-title">${esc(p.title)}</p>` : ""}
         ${isSidebar ? "" : contactHTML(p)}
@@ -649,10 +652,75 @@
     } else {
       body = `<div class="r-body">${assemble(s, doc.sectionOrder)}</div>`;
     }
-    sheet.innerHTML = header + body;
+    return header + body;
+  }
 
+  function applySheetClass(el, doc) {
+    el.className = `sheet template-${doc.template} font-${doc.font} size-${doc.size}` + (doc.paperSize === "letter" ? " paper-letter" : "");
+    el.style.setProperty("--accent", doc.accent);
+  }
+
+  function renderPreview() {
+    const sheet = document.getElementById("resume-sheet");
+    const doc = state();
+    applySheetClass(sheet, doc);
+    sheet.innerHTML = buildSheetHTML(doc);
     document.getElementById("preview-template-name").textContent =
       "Template: " + (TEMPLATES.find((t) => t.id === doc.template)?.name || doc.template);
+  }
+
+  /* ---------------- Sample data (used for template previews when the current resume is empty) ---------------- */
+
+  const SAMPLE_DOC = Object.assign(defaultDoc("Sample"), {
+    personal: {
+      name: "Jordan Avery", title: "Senior Product Manager",
+      email: "jordan.avery@example.com", phone: "+1 415 555 0134",
+      location: "Austin, TX", website: "linkedin.com/in/jordanavery",
+      summary: "Product leader with 8+ years turning ambiguous problems into shipped features. Skilled at cross-functional alignment, data-informed roadmaps, and mentoring PMs.",
+    },
+    experience: [
+      { role: "Senior Product Manager", company: "Northwind Labs", location: "Austin, TX", start: "2021", end: "Present",
+        desc: "Led the launch of a self-serve onboarding flow, cutting time-to-value by 35%\nGrew a 0→1 product line to $2M ARR in 18 months\nManaged a team of 3 PMs across two squads" },
+      { role: "Product Manager", company: "Brightline", location: "Remote", start: "2018", end: "2021",
+        desc: "Shipped 20+ releases with a 92% on-time delivery rate\nPartnered with design and engineering to reduce churn by 12%" },
+    ],
+    education: [{ degree: "B.S. Business Administration", school: "University of Texas at Austin", location: "", start: "2014", end: "2018", desc: "" }],
+    projects: [{ name: "Roadmap Radar", link: "github.com/jordanavery/roadmap-radar", desc: "An open-source tool for visualizing product roadmaps across teams" }],
+    certifications: [{ name: "Certified Scrum Product Owner", issuer: "Scrum Alliance", year: "2022" }],
+    skills: "Product Strategy, Roadmapping, SQL, A/B Testing, Figma, Stakeholder Management, Agile",
+    languages: "English (Native), French (Conversational)",
+    interests: "Trail running, Woodworking",
+  });
+
+  /* ---------------- Template preview modal ---------------- */
+
+  function openTemplatePreview(templateId) {
+    const base = docHasContent(state()) ? state() : SAMPLE_DOC;
+    const previewDoc = Object.assign({}, base, { template: templateId });
+    const sheet = document.getElementById("template-preview-sheet");
+    applySheetClass(sheet, previewDoc);
+    sheet.innerHTML = buildSheetHTML(previewDoc);
+    document.getElementById("template-preview-name").textContent =
+      "Preview: " + (TEMPLATES.find((t) => t.id === templateId)?.name || templateId);
+    document.getElementById("template-preview-note").textContent = base === SAMPLE_DOC
+      ? "Showing sample content since your resume is still empty — fill it in and this preview will use your own data."
+      : "Showing your current resume in this template.";
+    document.getElementById("template-preview-modal").dataset.templateId = templateId;
+    document.getElementById("template-preview-modal").hidden = false;
+  }
+
+  function closeTemplatePreview() { document.getElementById("template-preview-modal").hidden = true; }
+
+  function bindTemplatePreview() {
+    const modal = document.getElementById("template-preview-modal");
+    document.getElementById("btn-template-preview-close").addEventListener("click", closeTemplatePreview);
+    document.getElementById("btn-template-preview-cancel").addEventListener("click", closeTemplatePreview);
+    modal.addEventListener("click", (e) => { if (e.target === modal) closeTemplatePreview(); });
+    document.getElementById("btn-template-preview-use").addEventListener("click", () => {
+      const id = modal.dataset.templateId;
+      if (id) { state().template = id; save(); renderTemplatePicker(); renderPreview(); }
+      closeTemplatePreview();
+    });
   }
 
   /* ---------------- ATS check ---------------- */
@@ -774,37 +842,109 @@
     });
   }
 
-  /* ---------------- Upload / auto-fill ---------------- */
+  /* ---------------- Import (PDF / DOCX / RTF / TXT / JSON), with a preview step ---------------- */
 
-  function openUpload() { document.getElementById("upload-modal").hidden = false; }
-  function closeUpload() {
-    document.getElementById("upload-modal").hidden = true;
-    document.getElementById("upload-body").hidden = false;
-    document.getElementById("upload-progress").hidden = true;
+  let pendingImport = null; // { kind: "parsed"|"json", fileName, text?, parsed?, data? }
+
+  function showUploadStage(stage) {
+    document.getElementById("upload-body").hidden = stage !== "body";
+    document.getElementById("upload-progress").hidden = stage !== "progress";
+    document.getElementById("upload-review").hidden = stage !== "review";
   }
 
-  async function handleUploadedFile(file) {
-    if (!file) return;
-    document.getElementById("upload-body").hidden = true;
-    document.getElementById("upload-progress").hidden = false;
-    try {
-      const { parsed } = await window.ResumeParser.parseFile(file);
-      const id = "r" + Date.now();
-      const doc = defaultDoc(file.name.replace(/\.(pdf|docx|txt)$/i, "") || "Imported Resume");
+  function openUpload() { document.getElementById("upload-modal").hidden = false; showUploadStage("body"); }
+  function closeUpload() {
+    document.getElementById("upload-modal").hidden = true;
+    pendingImport = null;
+    showUploadStage("body");
+  }
+
+  function summaryRow(label, value, full) {
+    if (!value) return "";
+    return `<div class="${full ? "full" : ""}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
+  }
+
+  function renderImportReview() {
+    const summaryEl = document.getElementById("upload-review-summary");
+    const rawWrap = document.getElementById("upload-review-rawwrap");
+    const rawEl = document.getElementById("upload-review-raw");
+    const lead = document.getElementById("upload-review-lead");
+    const applyBtn = document.getElementById("btn-review-apply");
+
+    if (pendingImport.kind === "json") {
+      const d = pendingImport.data;
+      lead.textContent = `This looks like a ResumeForge backup: "${d.name || "Untitled"}"`;
+      summaryEl.innerHTML = [
+        summaryRow("Resume name", d.name),
+        summaryRow("Person", d.personal && d.personal.name),
+        summaryRow("Template", d.template),
+        summaryRow("Experience entries", String((d.experience || []).length)),
+        summaryRow("Education entries", String((d.education || []).length)),
+        summaryRow("Projects", String((d.projects || []).length)),
+      ].join("");
+      rawWrap.hidden = true;
+      applyBtn.textContent = "Restore this resume";
+    } else {
+      const p = pendingImport.parsed.personal;
+      lead.textContent = `Here's what we found in "${pendingImport.fileName}":`;
+      summaryEl.innerHTML = [
+        summaryRow("Name", p.name),
+        summaryRow("Title", p.title),
+        summaryRow("Email", p.email),
+        summaryRow("Phone", p.phone),
+        summaryRow("Location", p.location),
+        summaryRow("Website", p.website),
+        summaryRow("Summary", p.summary, true),
+        summaryRow("Experience entries", String(pendingImport.parsed.experience.length)),
+        summaryRow("Education entries", String(pendingImport.parsed.education.length)),
+        summaryRow("Projects", String(pendingImport.parsed.projects.length)),
+        summaryRow("Certifications", String(pendingImport.parsed.certifications.length)),
+        summaryRow("Skills", pendingImport.parsed.skills, true),
+      ].join("");
+      rawWrap.hidden = false;
+      rawEl.textContent = pendingImport.text.trim().slice(0, 6000) || "(no text could be extracted)";
+      applyBtn.textContent = "Import as new resume";
+    }
+    showUploadStage("review");
+  }
+
+  function applyPendingImport() {
+    if (!pendingImport) return;
+    const id = "r" + Date.now();
+    if (pendingImport.kind === "json") {
+      store.docs[id] = Object.assign(defaultDoc(pendingImport.data.name || "Imported"), pendingImport.data);
+    } else {
+      const parsed = pendingImport.parsed;
+      const doc = defaultDoc(pendingImport.fileName.replace(/\.(pdf|docx|rtf|txt)$/i, "") || "Imported Resume");
       Object.assign(doc.personal, parsed.personal);
       doc.experience = parsed.experience || [];
       doc.education = parsed.education || [];
       doc.projects = parsed.projects || [];
       doc.certifications = parsed.certifications || [];
       doc.skills = parsed.skills || ""; doc.languages = parsed.languages || ""; doc.interests = parsed.interests || "";
-      store.docs[id] = doc; store.activeId = id;
-      save(); ensureHistory(id); reloadUI();
-      closeUpload();
-      alert("✅ Imported! Please review the parsed sections — automatic parsing isn't perfect.");
+      store.docs[id] = doc;
+    }
+    store.activeId = id;
+    save(); ensureHistory(id); reloadUI();
+    closeUpload();
+  }
+
+  async function handleUploadedFile(file) {
+    if (!file) return;
+    showUploadStage("progress");
+    try {
+      if (/\.json$/i.test(file.name)) {
+        const data = JSON.parse(await file.text());
+        pendingImport = { kind: "json", fileName: file.name, data };
+      } else {
+        const { text, parsed } = await window.ResumeParser.parseFile(file);
+        pendingImport = { kind: "parsed", fileName: file.name, text, parsed };
+      }
+      renderImportReview();
     } catch (err) {
       console.error(err);
       alert("Could not read that file: " + err.message);
-      closeUpload();
+      showUploadStage("body");
     }
   }
 
@@ -824,6 +964,8 @@
       const file = fileInput.files[0]; fileInput.value = "";
       if (file) handleUploadedFile(file);
     });
+    document.getElementById("btn-review-cancel").addEventListener("click", () => { pendingImport = null; showUploadStage("body"); });
+    document.getElementById("btn-review-apply").addEventListener("click", applyPendingImport);
   }
 
   /* ---------------- Zoom ---------------- */
@@ -854,19 +996,6 @@
       a.href = URL.createObjectURL(blob);
       a.download = (doc.personal.name || "resume").replace(/\s+/g, "-").toLowerCase() + "-resumeforge.json";
       a.click(); URL.revokeObjectURL(a.href);
-    });
-
-    const fileInput = document.getElementById("import-file");
-    document.getElementById("btn-import").addEventListener("click", () => { document.getElementById("more-dropdown").hidden = true; fileInput.click(); });
-    fileInput.addEventListener("change", async () => {
-      const file = fileInput.files[0]; if (!file) return;
-      try {
-        const data = JSON.parse(await file.text());
-        const id = "r" + Date.now();
-        store.docs[id] = Object.assign(defaultDoc(data.name || "Imported"), data);
-        store.activeId = id; save(); ensureHistory(id); reloadUI();
-      } catch (_) { alert("That file doesn't look like a ResumeForge backup (.json)."); }
-      fileInput.value = "";
     });
 
     document.getElementById("btn-clear").addEventListener("click", () => {
@@ -919,6 +1048,7 @@
   bindToolbar();
   bindMenus();
   bindUpload();
+  bindTemplatePreview();
   ensureHistory(store.activeId);
   reloadUI();
 })();

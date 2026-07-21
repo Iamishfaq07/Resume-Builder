@@ -14,9 +14,15 @@ No server, no accounts, no watermarks — your data never leaves your computer.
   **Compact** (two-column), **Academic** (CV-style)
 - **⬇ One Download control** — a single button offers exactly two outputs: **PDF** and
   **Word (.docx)**. Nothing else clutters it.
-- **📤 Upload an existing resume** — drop in a **PDF, DOCX, or TXT** file and it will
-  parse your name, contact info, summary, work experience, education, projects,
-  certifications, skills, and languages, all in the browser
+- **📤 One Import control for everything** — drop in a **PDF, DOCX, RTF, or TXT**
+  resume and it's parsed (name, contact info, summary, experience, education,
+  projects, certifications, skills, languages) entirely in the browser; drop in a
+  ResumeForge **.json** backup and it's restored as-is. Either way, you get a
+  **preview of exactly what was found** — extracted fields plus the raw text read
+  from the file — before anything is applied, with Cancel always available.
+- **🔍 Preview every template** — hover any template card and click the magnifier to
+  see a full-size rendering before switching, using your own resume if you've
+  started one, or nicely-filled sample content if it's still empty
 - **📐 Layout panel** — reorder every section (drag-free, just ↑/↓) and show/hide any
   of them, including your own custom sections
 - **✨ Custom sections** — add sections like Awards, Publications, or Volunteer Work,
@@ -32,8 +38,8 @@ No server, no accounts, no watermarks — your data never leaves your computer.
 - **Customizable style** — 6 preset accents + custom color picker, 3 font styles, 3 sizes
 - **Reorder & manage entries** — move any entry up/down or delete
 - **Auto-save** — everything is stored in your browser (localStorage) as you type
-- **Backup / Import** — export/import individual resumes as `.json` (tucked into the
-  "⋯ More" menu, separate from the Download control)
+- **Backup** — export the current resume as `.json` from the "⋯ More" menu (separate
+  from the Download control); bring it back in anytime via the same Import button
 - **100% offline-capable** — every library (pdf.js, mammoth, docx.js) is vendored;
   no CDN, no tracking, no account, no upload
 
@@ -81,7 +87,7 @@ index.html                    — app shell (editor + preview + modal)
 css/app.css                   — editor UI styles + print rules
 css/templates.css             — all 12 resume template styles
 js/app.js                     — state, autosave, editor & live preview
-js/resume-parser.js           — PDF/DOCX/TXT text extraction + heuristic parsing
+js/resume-parser.js           — PDF/DOCX/RTF/TXT text extraction + heuristic parsing
 js/docx-export.js             — Word document generation
 vendor/pdf.min.js             — pdf.js (Mozilla) for PDF text extraction
 vendor/pdf.worker.min.js      — pdf.js worker
