@@ -34,13 +34,18 @@
       <div id="resumes-dropdown" class="dropdown" hidden></div>
     </div>
 
-    <button id="btn-undo" class="btn icon" title="Undo (Ctrl+Z)" disabled>↶</button>
-    <button id="btn-redo" class="btn icon" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>
+    <button id="btn-undo" class="btn icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+    <button id="btn-redo" class="btn icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
 
     <button id="btn-upload" class="btn ghost" title="Import a resume file (PDF, DOCX, RTF, TXT) or a ResumeForge backup (.json)">⬆ Import</button>
 
     <div class="menu">
-      <button id="btn-more" class="btn icon" title="More options">⋯</button>
+      <button id="btn-versions" class="btn ghost" title="Save and restore named versions of this resume">🕒 Versions</button>
+      <div id="versions-dropdown" class="dropdown" hidden></div>
+    </div>
+
+    <div class="menu">
+      <button id="btn-more" class="btn icon" title="More options" aria-label="More options">⋯</button>
       <div id="more-dropdown" class="dropdown" hidden>
         <button class="dropdown-item" id="btn-export-json">💾 Backup this resume (.json)</button>
         <div class="dropdown-sep"></div>
@@ -48,7 +53,7 @@
       </div>
     </div>
 
-    <button id="btn-theme" class="btn icon" title="Toggle light/dark app theme">🌙</button>
+    <button id="btn-theme" class="btn icon" title="Toggle light/dark app theme" aria-label="Toggle light/dark theme">🌙</button>
 
     <div class="menu">
       <button id="btn-download" class="btn primary" title="Download your resume">⬇ Download <span class="caret">▾</span></button>
@@ -95,7 +100,7 @@
         </select>
         <label class="check-inline" style="margin-left:auto"><input type="checkbox" id="show-photo"> Photo</label>
         <label id="photo-picker" hidden><input type="file" id="photo-file" accept="image/*" hidden><button type="button" class="btn ghost sm" id="btn-photo-choose">Choose…</button></label>
-        <button type="button" class="btn ghost sm" id="btn-photo-clear" hidden>✕</button>
+        <button type="button" class="btn ghost sm" id="btn-photo-clear" aria-label="Remove photo" hidden>✕</button>
       </div>
     </div>
 
@@ -107,7 +112,34 @@
 
     <div class="panel" data-panel="ats">
       <h2 class="panel-title">✅ ATS check <small id="ats-score" class="ats-score">—</small></h2>
+      <p id="ats-experience" class="ats-experience" hidden></p>
       <ul id="ats-list" class="ats-list"></ul>
+      <div id="ats-tips" class="ats-tips" hidden></div>
+    </div>
+
+    <div class="panel" data-panel="jobmatch">
+      <h2 class="panel-title">🎯 Job Match <small id="jd-score" class="ats-score">—</small></h2>
+      <div class="field"><label>Paste a job description</label>
+        <textarea id="jd-text" rows="4" placeholder="Paste the job posting here to see how well your resume matches its keywords…"></textarea>
+      </div>
+      <p id="jd-hint" class="muted small-inline">Paste a job description above to see your keyword match.</p>
+      <div id="jd-results" hidden>
+        <div class="jd-block"><dt>Matched keywords</dt><ul id="jd-matched" class="jd-chips"></ul></div>
+        <div class="jd-block"><dt>Possibly missing</dt><ul id="jd-missing" class="jd-chips"></ul></div>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="cover">
+      <h2 class="panel-title">✉️ Cover Letter</h2>
+      <div class="grid-2">
+        <div class="field"><label>Company</label><input id="cl-company" placeholder="Acme Corp"></div>
+        <div class="field"><label>Recipient (optional)</label><input id="cl-recipient" placeholder="Hiring Manager"></div>
+      </div>
+      <div class="field"><label>Greeting</label><input id="cl-greeting" placeholder="Dear Hiring Manager,"></div>
+      <div class="field"><label>Body <small>(separate paragraphs with a blank line)</small></label>
+        <textarea id="cl-body" rows="8" placeholder="I'm excited to apply for the Senior Engineer role at Acme Corp…"></textarea>
+      </div>
+      <div class="field"><label>Closing</label><input id="cl-closing" placeholder="Sincerely,"></div>
     </div>
 
     <div class="panel" data-panel="personal">
@@ -170,13 +202,18 @@
   <!-- ===================== PREVIEW ===================== -->
   <section class="preview-pane">
     <div class="preview-toolbar">
+      <div class="preview-tabs">
+        <button class="preview-tab active" id="tab-resume">Resume</button>
+        <button class="preview-tab" id="tab-cover">Cover Letter</button>
+      </div>
       <span id="preview-template-name">Template: Modern</span>
       <div>
-        <button class="btn ghost sm" id="btn-zoom-out">−</button>
+        <button class="btn ghost sm" id="btn-zoom-out" aria-label="Zoom out">−</button>
         <span id="zoom-label">100%</span>
-        <button class="btn ghost sm" id="btn-zoom-in">+</button>
+        <button class="btn ghost sm" id="btn-zoom-in" aria-label="Zoom in">+</button>
       </div>
     </div>
+    <p id="page-warning" class="page-warning" hidden></p>
     <div class="preview-scroll">
       <div id="resume-sheet" class="sheet template-modern">
         <!-- rendered by app.js -->
@@ -193,7 +230,7 @@
   <div class="modal-card modal-card-wide">
     <div class="modal-head">
       <strong>⬆ Import a resume</strong>
-      <button class="btn icon" id="btn-upload-close">✕</button>
+      <button class="btn icon" id="btn-upload-close" aria-label="Close">✕</button>
     </div>
     <div id="upload-body" class="modal-body">
       <div class="drop-zone" id="drop-zone">
@@ -227,7 +264,7 @@
   <div class="modal-card modal-card-wide">
     <div class="modal-head">
       <strong id="template-preview-name">Preview</strong>
-      <button class="btn icon" id="btn-template-preview-close">✕</button>
+      <button class="btn icon" id="btn-template-preview-close" aria-label="Close">✕</button>
     </div>
     <div class="modal-body template-preview-body">
       <div class="template-preview-frame">
@@ -237,6 +274,52 @@
       <div class="modal-actions">
         <button class="btn ghost" id="btn-template-preview-cancel">Close</button>
         <button class="btn primary" id="btn-template-preview-use">Use this template</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Compare modal -->
+<div id="compare-modal" class="modal" hidden>
+  <div class="modal-card modal-card-xwide">
+    <div class="modal-head">
+      <strong>⚖ Compare resumes</strong>
+      <button class="btn icon" id="btn-compare-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="compare-pickers">
+        <select id="compare-select-a"></select>
+        <span class="muted">vs</span>
+        <select id="compare-select-b"></select>
+      </div>
+      <div class="compare-frames">
+        <div class="template-preview-frame"><div id="compare-sheet-a" class="sheet template-modern"></div></div>
+        <div class="template-preview-frame"><div id="compare-sheet-b" class="sheet template-modern"></div></div>
+      </div>
+      <div id="compare-diff" class="review-summary"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Photo crop modal -->
+<div id="photo-crop-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong>🖼 Position your photo</strong>
+      <button class="btn icon" id="btn-crop-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body crop-body">
+      <div id="crop-viewport" class="crop-viewport">
+        <img id="crop-img" alt="" draggable="false">
+      </div>
+      <div class="style-row">
+        <label>Zoom</label>
+        <input type="range" id="crop-zoom" min="1" max="3" step="0.02" value="1">
+      </div>
+      <p class="muted small">Drag to reposition, use the slider to zoom. This is what will appear in your resume.</p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-crop-cancel">Cancel</button>
+        <button class="btn primary" id="btn-crop-save">Save photo</button>
       </div>
     </div>
   </div>

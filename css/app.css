@@ -403,17 +403,83 @@ body {
 }
 .custom-section-title-row input:focus { outline: none; border-bottom-color: var(--brand); }
 
+/* ---- Preview tabs (Resume / Cover Letter) ---- */
+.preview-tabs { display: flex; gap: 4px; }
+.preview-tab {
+  font: inherit; font-size: 12.5px; font-weight: 700; padding: 5px 12px; border-radius: 999px;
+  border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer;
+}
+.preview-tab:hover { background: var(--panel-2); }
+.preview-tab.active { background: var(--panel); color: var(--brand); border-color: var(--line); box-shadow: var(--shadow-sm); }
+
+/* ---- Page overflow warning ---- */
+.page-warning {
+  margin: 0; padding: 8px 18px; font-size: 12.5px; font-weight: 600;
+  background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn);
+  border-bottom: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+}
+
+/* ---- ATS extras: experience duration + wording tips ---- */
+.ats-experience { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.ats-tips { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.ats-tips-lead { font-weight: 700; font-size: 12.5px; margin-bottom: 6px; }
+.ats-tip { font-size: 12.5px; color: var(--muted); margin-bottom: 4px; line-height: 1.4; }
+
+/* ---- Job match panel ---- */
+.small-inline { font-size: 12.5px; }
+.jd-block { margin-top: 10px; }
+.jd-block dt { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.jd-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.jd-chip {
+  font-size: 12.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid transparent;
+}
+.jd-chip.matched { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+.jd-chip.missing { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 25%, transparent); }
+
+/* ---- Versions dropdown ---- */
+.dropdown-empty { padding: 12px 10px; font-size: 13px; color: var(--muted); text-align: center; }
+
+/* ---- Compare modal ---- */
+.modal-card-xwide { max-width: 920px; }
+.compare-pickers { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.compare-pickers select { flex: 1; font: inherit; padding: 8px 10px; border-radius: var(--radius-sm); border: 1.5px solid var(--line); background: var(--panel-2); color: var(--ink); }
+.compare-frames { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.compare-frames .template-preview-frame { max-height: 40vh; }
+.compare-frames .sheet { transform: scale(.42); margin-bottom: -170mm; }
+
+/* ---- Photo crop modal ---- */
+.crop-body { display: flex; flex-direction: column; align-items: center; }
+.crop-viewport {
+  width: 280px; height: 280px; overflow: hidden; border-radius: 50%;
+  background: var(--panel-2); border: 2px solid var(--line); position: relative; cursor: grab;
+  touch-action: none;
+}
+.crop-viewport:active { cursor: grabbing; }
+#crop-img { position: absolute; top: 0; left: 0; max-width: none; user-select: none; -webkit-user-drag: none; }
+
+/* ---- Cover letter sheet ---- */
+/* Always plain layout, regardless of the resume template's own overrides (sidebar, dark themes, etc). */
+.sheet.template-letter { display: block !important; padding: 0 !important; background: #fff !important; color: #1e293b !important; }
+.letter { padding: 18mm 20mm; font-size: 11pt; line-height: 1.7; color: #1e293b; }
+.letter-name { font-size: 1.6em; font-weight: 800; color: var(--accent, #4f46e5); }
+.letter-date { margin: 18px 0 12px; }
+.letter-recipient { margin-bottom: 12px; }
+.letter-greeting { margin-bottom: 14px; }
+.letter-body p { margin: 0 0 14px; }
+.letter-closing { margin-top: 8px; }
+
 /* ---- Responsive ---- */
 @media (max-width: 980px) {
   .workspace { grid-template-columns: 1fr; height: auto; }
   .preview-pane { height: 80vh; }
   .grid-2 { grid-template-columns: 1fr; }
+  .compare-frames { grid-template-columns: 1fr; }
 }
 
 /* ---- Print: only the resume ---- */
 @media print {
   body { background: #fff; }
-  .topbar, .editor, .preview-toolbar, .modal { display: none !important; }
+  .topbar, .editor, .preview-toolbar, .modal, .page-warning { display: none !important; }
   .workspace { display: block; height: auto; }
   .preview-pane { background: #fff; overflow: visible; display: block; }
   .preview-scroll { overflow: visible; padding: 0; display: block; }

@@ -16,10 +16,26 @@
     letter: { width: 12240, height: 15840 },
   };
 
+  function photoParagraph(photoDataUrl, AlignmentType, Paragraph, ImageRun) {
+    if (!photoDataUrl || !ImageRun) return null;
+    try {
+      // docx.js's ImageRun accepts a data-URI string directly and internally
+      // decodes it; the exported image is always tagged as .png, so the crop
+      // tool saves photos as PNG to keep the actual bytes matching that tag.
+      return new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 120 },
+        children: [new ImageRun({ data: photoDataUrl, transformation: { width: 96, height: 96 } })],
+      });
+    } catch (_) {
+      return null; // if the image can't be embedded, skip it rather than failing the whole export
+    }
+  }
+
   async function download(state) {
     if (!window.docx) throw new Error("DOCX library not loaded.");
     const {
-      Document, Packer, Paragraph, TextRun, TabStopType, AlignmentType, BorderStyle,
+      Document, Packer, Paragraph, TextRun, TabStopType, AlignmentType, BorderStyle, ImageRun,
     } = window.docx;
 
     const accent = hexColor(state.accent);
@@ -27,6 +43,9 @@
     const children = [];
     const page = PAGE_SIZES[state.paperSize] || PAGE_SIZES.a4;
     const PAGE_WIDTH_TWIP = page.width - 1800; // usable width for right-aligned tab stop, minus 1" margins
+
+    const photoPara = photoParagraph(state.photo, AlignmentType, Paragraph, ImageRun);
+    if (photoPara) children.push(photoPara);
 
     const sectionHeading = (text) =>
       new Paragraph({
@@ -184,5 +203,53 @@
     URL.revokeObjectURL(a.href);
   }
 
-  window.ResumeDocx = { download };
+  async function downloadCoverLetter(state) {
+    if (!window.docx) throw new Error("DOCX library not loaded.");
+    const { Document, Packer, Paragraph, TextRun, AlignmentType } = window.docx;
+
+    const accent = hexColor(state.accent);
+    const p = state.personal;
+    const cl = state.coverLetter || {};
+    const page = PAGE_SIZES[state.paperSize] || PAGE_SIZES.a4;
+    const children = [];
+
+    children.push(new Paragraph({ children: [new TextRun({ text: p.name || "Your Name", bold: true, size: 32, color: accent })] }));
+    const contact = [p.email, p.phone, p.location, p.website].filter(Boolean).join("   |   ");
+    if (contact) children.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: contact, color: "666666", size: 19 })] }));
+
+    const today = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    children.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: today, size: 21 })] }));
+
+    if (cl.recipient || cl.company) {
+      if (cl.recipient) children.push(new Paragraph({ children: [new TextRun({ text: cl.recipient, size: 21 })] }));
+      if (cl.company) children.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: cl.company, size: 21 })] }));
+    }
+
+    children.push(new Paragraph({ spacing: { after: 160 }, children: [new TextRun({ text: cl.greeting || "Dear Hiring Manager,", size: 21 })] }));
+
+    const paragraphs = String(cl.body || "").split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
+    paragraphs.forEach((para) => {
+      children.push(new Paragraph({ spacing: { after: 160 }, children: [new TextRun({ text: para, size: 21 })] }));
+    });
+
+    children.push(new Paragraph({ spacing: { before: 120 }, children: [new TextRun({ text: cl.closing || "Sincerely,", size: 21 })] }));
+    children.push(new Paragraph({ children: [new TextRun({ text: p.name || "", bold: true, size: 21 })] }));
+
+    const doc = new Document({
+      styles: { default: { document: { run: { font: "Calibri", size: 21 }, paragraph: { spacing: { line: 300 } } } } },
+      sections: [{
+        properties: { page: { size: { width: page.width, height: page.height }, margin: { top: 1000, bottom: 1000, left: 1200, right: 1200 } } },
+        children,
+      }],
+    });
+
+    const blob = await Packer.toBlob(doc);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (p.name || "cover-letter").replace(/\s+/g, "-").toLowerCase() + "-cover-letter.docx";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  window.ResumeDocx = { download, downloadCoverLetter };
 })();

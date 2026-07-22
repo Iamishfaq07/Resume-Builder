@@ -40,6 +40,24 @@ No server, no accounts, no watermarks — your data never leaves your computer.
 - **Auto-save** — everything is stored in your browser (localStorage) as you type
 - **Backup** — export the current resume as `.json` from the "⋯ More" menu (separate
   from the Download control); bring it back in anytime via the same Import button
+- **✉️ Matching cover letter** — a second document per resume (company, recipient,
+  greeting, body, closing) that reuses your accent color and font, with its own
+  "Resume / Cover Letter" tab in the preview and its own PDF/Word download
+- **🎯 Job-match keyword check** — paste a job description and see a live score plus
+  which of its top keywords are already covered by your resume and which aren't
+- **💡 Wording tips** — flags vague phrasing ("responsible for", "helped with", …) in
+  your bullets with a suggestion to swap in a stronger action verb
+- **📊 Approximate years of experience** — computed automatically from your listed
+  date ranges and shown in the ATS panel
+- **⚠ One-page overflow warning** — a banner appears if your resume runs past one
+  page for the selected paper size, with a suggestion on how to trim it
+- **📌 Named version snapshots** — save checkpoints of a resume ("Before applying to
+  Acme") and restore or delete them later, independent of undo/redo
+- **⚖ Compare resumes** — view two saved resumes side by side with a skills diff
+  (unique to each, plus what's shared)
+- **🖼 Photo crop & reposition** — drag to reposition and a slider to zoom before
+  saving a profile photo, instead of a plain auto-crop; the photo is also embedded
+  in the DOCX export
 - **100% offline-capable** — every library (pdf.js, mammoth, docx.js) is vendored;
   no CDN, no tracking, no account, no upload
 
