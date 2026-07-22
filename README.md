@@ -58,8 +58,19 @@ No server, no accounts, no watermarks — your data never leaves your computer.
 - **🖼 Photo crop & reposition** — drag to reposition and a slider to zoom before
   saving a profile photo, instead of a plain auto-crop; the photo is also embedded
   in the DOCX export
-- **100% offline-capable** — every library (pdf.js, mammoth, docx.js) is vendored;
-  no CDN, no tracking, no account, no upload
+- **🔗 Shareable link** — copy a link that carries your resume's data compressed
+  into the URL itself; opening it (even in a different browser) offers to import
+  a copy, with no server involved
+- **📱 QR code** — an optional QR code linking to your website/LinkedIn, generated
+  entirely client-side and placed in the resume header
+- **📎 References preset** — one click adds a ready-made References section
+- **🔒 Encrypted backup** — password-protect a `.json` backup (PBKDF2 + AES-GCM via
+  the browser's Web Crypto API); importing it later asks for the password
+- **Toast notifications, an animated ATS score ring, drag-and-drop reordering,
+  and crossfade transitions** on template/theme switches — small motion details
+  instead of native alert boxes and instant snaps
+- **100% offline-capable** — every library (pdf.js, mammoth, docx.js, qrcode.js,
+  lz-string) is vendored; no CDN, no tracking, no account, no upload
 
 ## 🚀 Getting started
 
@@ -111,6 +122,8 @@ vendor/pdf.min.js             — pdf.js (Mozilla) for PDF text extraction
 vendor/pdf.worker.min.js      — pdf.js worker
 vendor/mammoth.browser.min.js — mammoth.js for DOCX text extraction
 vendor/docx.umd.js            — docx.js for DOCX generation
+vendor/qrcode.js               — QR code generation
+vendor/lz-string.min.js        — compression for the shareable link
 .github/workflows/pages.yml   — GitHub Actions workflow that deploys to Pages
 ```
 

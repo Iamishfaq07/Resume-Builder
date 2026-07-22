@@ -272,19 +272,27 @@
 .template-academic .r-entry-top { display: block; }
 .template-academic .r-dates { display: block; margin-top: 2px; font-style: italic; }
 
-/* ---- Optional profile photo (rendered when show-photo is on) ---- */
+/* ---- Optional profile photo + QR code (rendered when toggled on) ---- */
+.r-header-extras {
+  float: right; margin-left: 8mm;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+}
 .r-photo {
   width: 28mm; height: 28mm; border-radius: 50%;
-  object-fit: cover; float: right; margin-left: 8mm;
+  object-fit: cover;
   border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+}
+.r-qr {
+  width: 20mm; height: 20mm; background: #fff; padding: 2mm;
+  border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.15);
 }
 .template-modern .r-photo, .template-bold .r-photo, .template-creative .r-photo {
   border-color: rgba(255,255,255,.85);
 }
-.template-sidebar .r-side .r-photo {
-  float: none; display: block; margin: 0 auto 12px;
-  width: 34mm; height: 34mm;
+.template-sidebar .r-side .r-header-extras {
+  float: none; display: flex; flex-direction: column; align-items: center; margin: 0 0 12px;
 }
+.template-sidebar .r-side .r-photo { width: 34mm; height: 34mm; }
 
 /* placeholder shown when the resume is empty */
 .r-empty {

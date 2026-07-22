@@ -19,6 +19,8 @@
 </head>
 <body>
 
+<div id="toast-host" class="toast-host" aria-live="polite"></div>
+
 <header class="topbar">
   <div class="brand">
     <span class="brand-mark">✦</span>
@@ -47,7 +49,9 @@
     <div class="menu">
       <button id="btn-more" class="btn icon" title="More options" aria-label="More options">⋯</button>
       <div id="more-dropdown" class="dropdown" hidden>
+        <button class="dropdown-item" id="btn-share-link">🔗 Copy share link</button>
         <button class="dropdown-item" id="btn-export-json">💾 Backup this resume (.json)</button>
+        <button class="dropdown-item" id="btn-export-encrypted">🔒 Encrypted backup (.json)…</button>
         <div class="dropdown-sep"></div>
         <button class="dropdown-item danger" id="btn-clear">🗑 Clear this resume</button>
       </div>
@@ -102,23 +106,29 @@
         <label id="photo-picker" hidden><input type="file" id="photo-file" accept="image/*" hidden><button type="button" class="btn ghost sm" id="btn-photo-choose">Choose…</button></label>
         <button type="button" class="btn ghost sm" id="btn-photo-clear" aria-label="Remove photo" hidden>✕</button>
       </div>
+      <div class="style-row">
+        <label class="check-inline"><input type="checkbox" id="show-qr"> QR code <small class="muted">(links to your website/LinkedIn)</small></label>
+      </div>
     </div>
 
     <div class="panel" data-panel="layout">
       <h2 class="panel-title">📐 Layout <small class="muted">reorder &amp; show/hide sections</small></h2>
       <div id="layout-list" class="layout-list"></div>
-      <button class="btn add" id="btn-add-custom-section">+ Add custom section</button>
+      <div class="layout-add-row">
+        <button class="btn add" id="btn-add-custom-section">+ Add custom section</button>
+        <button class="btn add" id="btn-add-references">+ Add References</button>
+      </div>
     </div>
 
     <div class="panel" data-panel="ats">
-      <h2 class="panel-title">✅ ATS check <small id="ats-score" class="ats-score">—</small></h2>
+      <h2 class="panel-title">✅ ATS check <span id="ats-score" class="score-ring">—</span></h2>
       <p id="ats-experience" class="ats-experience" hidden></p>
       <ul id="ats-list" class="ats-list"></ul>
       <div id="ats-tips" class="ats-tips" hidden></div>
     </div>
 
     <div class="panel" data-panel="jobmatch">
-      <h2 class="panel-title">🎯 Job Match <small id="jd-score" class="ats-score">—</small></h2>
+      <h2 class="panel-title">🎯 Job Match <span id="jd-score" class="score-ring">—</span></h2>
       <div class="field"><label>Paste a job description</label>
         <textarea id="jd-text" rows="4" placeholder="Paste the job posting here to see how well your resume matches its keywords…"></textarea>
       </div>
@@ -328,6 +338,8 @@
 <script src="vendor/pdf.min.js" defer></script>
 <script src="vendor/mammoth.browser.min.js" defer></script>
 <script src="vendor/docx.umd.js" defer></script>
+<script src="vendor/lz-string.min.js" defer></script>
+<script src="vendor/qrcode.js" defer></script>
 <script src="js/resume-parser.js" defer></script>
 <script src="js/docx-export.js" defer></script>
 <script src="js/app.js" defer></script>

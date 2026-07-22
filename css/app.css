@@ -62,6 +62,25 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Brief crossfade window applied only while toggling light/dark, so the
+   whole app doesn't pay a transition cost on every render. Excludes the
+   resume/cover-letter sheet, which stays print-styled regardless of theme. */
+.theme-transitioning body,
+.theme-transitioning .topbar,
+.theme-transitioning .panel,
+.theme-transitioning .btn,
+.theme-transitioning .dropdown,
+.theme-transitioning .modal-card,
+.theme-transitioning .field input,
+.theme-transitioning .field textarea,
+.theme-transitioning .field select,
+.theme-transitioning .entry-card,
+.theme-transitioning .layout-row,
+.theme-transitioning .preview-pane,
+.theme-transitioning .preview-toolbar {
+  transition: background-color .25s ease, color .25s ease, border-color .25s ease !important;
+}
+
 /* ---- Top bar ---- */
 .topbar {
   position: sticky; top: 0; z-index: 50;
@@ -201,6 +220,7 @@ body {
   background: var(--panel-2);
 }
 .entry-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.entry-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .entry-head strong { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .entry-actions { display: flex; gap: 4px; }
 .entry-actions button {
@@ -209,6 +229,19 @@ body {
 }
 .entry-actions button:hover { background: var(--line); color: var(--ink); }
 .entry-actions button.del:hover { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+
+/* ---- Drag-and-drop reordering ---- */
+.drag-handle {
+  cursor: grab; color: var(--muted); font-size: 15px; line-height: 1;
+  user-select: none; flex-shrink: 0;
+}
+.drag-handle:active { cursor: grabbing; }
+.entry-card, .layout-row { transition: opacity .15s, box-shadow .15s, border-color .15s; }
+.entry-card.dragging, .layout-row.dragging { opacity: .4; }
+.entry-card.drag-over, .layout-row.drag-over {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent);
+}
 
 /* ---- Template picker ---- */
 .template-grid {
@@ -269,6 +302,8 @@ body {
 
 /* ---- Layout panel (section order / show-hide) ---- */
 .layout-list { display: flex; flex-direction: column; gap: 6px; }
+.layout-add-row { display: flex; gap: 8px; margin-top: 8px; }
+.layout-add-row .btn.add { margin-top: 0; }
 .layout-row {
   display: flex; align-items: center; gap: 8px;
   padding: 8px 10px; border-radius: var(--radius-sm); background: var(--panel-2);
@@ -287,13 +322,20 @@ body {
 .layout-row .del-custom:hover { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
 
 /* ---- ATS panel ---- */
-.ats-score {
-  font-weight: 800; font-size: 13px; padding: 3px 11px; border-radius: 999px;
-  background: var(--panel-2); color: var(--muted); margin-left: auto;
+.score-ring {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
 }
-.ats-score.good { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
-.ats-score.ok   { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
-.ats-score.bad  { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.score-ring-svg { flex-shrink: 0; }
+.score-ring-track { stroke: var(--line); }
+.score-ring-fill {
+  stroke: var(--muted);
+  stroke-linecap: round;
+  transition: stroke-dashoffset .7s cubic-bezier(.2, .8, .2, 1), stroke .3s ease;
+}
+.score-ring.good .score-ring-fill { stroke: var(--ok); }
+.score-ring.ok   .score-ring-fill { stroke: var(--warn); }
+.score-ring.bad  .score-ring-fill { stroke: var(--danger); }
+.score-ring-text { font-weight: 800; font-size: 13px; color: var(--ink); }
 .ats-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
 .ats-list li { font-size: 13px; display: flex; align-items: center; gap: 8px; }
 .ats-list li.pass { color: var(--ok); }
@@ -476,10 +518,36 @@ body {
   .compare-frames { grid-template-columns: 1fr; }
 }
 
+/* ---- Toast notifications ---- */
+.toast-host {
+  position: fixed; top: 16px; right: 16px; z-index: 200;
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto; cursor: pointer;
+  display: flex; align-items: center; gap: 8px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-lg);
+  padding: 11px 16px; font-size: 13.5px; font-weight: 600;
+  max-width: 360px;
+  opacity: 0; transform: translateX(24px) scale(.97);
+  transition: opacity .22s var(--ease), transform .22s var(--ease);
+}
+.toast.show { opacity: 1; transform: translateX(0) scale(1); }
+.toast-icon {
+  flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 11px; font-weight: 800;
+  background: color-mix(in srgb, var(--brand) 15%, transparent); color: var(--brand);
+}
+.toast-success .toast-icon { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.toast-error .toast-icon { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+.toast-msg { line-height: 1.4; }
+
 /* ---- Print: only the resume ---- */
 @media print {
   body { background: #fff; }
-  .topbar, .editor, .preview-toolbar, .modal, .page-warning { display: none !important; }
+  .topbar, .editor, .preview-toolbar, .modal, .page-warning, .toast-host { display: none !important; }
   .workspace { display: block; height: auto; }
   .preview-pane { background: #fff; overflow: visible; display: block; }
   .preview-scroll { overflow: visible; padding: 0; display: block; }

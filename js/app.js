@@ -89,6 +89,7 @@
       size: "normal",
       paperSize: "a4",
       photo: "",
+      showQR: false,
       sectionOrder: STD_SECTIONS.slice(),
       show: { summary: true, experience: true, education: true, projects: true, certifications: true, skills: true, languages: true, interests: true },
       personal: { name: "", title: "", email: "", phone: "", location: "", website: "", summary: "" },
@@ -109,7 +110,7 @@
   let zoom = 1;
   let previewTab = "resume"; // "resume" | "cover"
   let isRestoring = false;
-  const history = {}; // docId -> { stack: [json,...], index }
+  const undoHistory = {}; // docId -> { stack: [json,...], index } — named to avoid shadowing window.history
   const state = () => store.docs[store.activeId];
 
   function loadStore() {
@@ -182,11 +183,32 @@
   const splitList = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
   const splitLines = (s) => String(s || "").split("\n").map((x) => x.trim().replace(/^[-•*]\s*/, "")).filter(Boolean);
 
+  /* ---------------- Toast notifications ---------------- */
+
+  function showToast(message, type) {
+    const host = document.getElementById("toast-host");
+    if (!host) { console.log("[toast]", message); return; }
+    const toast = document.createElement("div");
+    toast.className = "toast" + (type ? " toast-" + type : "");
+    toast.setAttribute("role", "status");
+    const icon = type === "error" ? "✕" : type === "success" ? "✓" : "ℹ";
+    toast.innerHTML = `<span class="toast-icon">${icon}</span><span class="toast-msg"></span>`;
+    toast.querySelector(".toast-msg").textContent = message;
+    host.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add("show"));
+    const remove = () => {
+      toast.classList.remove("show");
+      setTimeout(() => toast.remove(), 250);
+    };
+    const timer = setTimeout(remove, type === "error" ? 5000 : 3200);
+    toast.addEventListener("click", () => { clearTimeout(timer); remove(); });
+  }
+
   /* ---------------- Undo / redo ---------------- */
 
   function ensureHistory(id) {
-    if (!history[id]) history[id] = { stack: [JSON.stringify(store.docs[id])], index: 0 };
-    return history[id];
+    if (!undoHistory[id]) undoHistory[id] = { stack: [JSON.stringify(store.docs[id])], index: 0 };
+    return undoHistory[id];
   }
 
   function pushSnapshot(id) {
@@ -233,10 +255,12 @@
   /* ---------------- Theme (app UI, independent of resume) ---------------- */
 
   function applyTheme(mode) {
+    document.documentElement.classList.add("theme-transitioning");
     if (mode === "dark") document.documentElement.dataset.theme = "dark";
     else if (mode === "light") document.documentElement.dataset.theme = "light";
     else delete document.documentElement.dataset.theme;
     document.getElementById("btn-theme").textContent = isDark() ? "☀️" : "🌙";
+    setTimeout(() => document.documentElement.classList.remove("theme-transitioning"), 300);
   }
   function isDark() {
     return document.documentElement.dataset.theme === "dark" ||
@@ -292,14 +316,19 @@
         onChange: (headEl) => { headEl.textContent = cfg.title(entry); save(); renderPreview(); renderAts(); renderJobMatch(); },
       }));
     });
+    enableDragReorder(list, (from, to) => {
+      reorderArray(doc[section], from, to);
+      save(); renderSection(section); renderPreview(); renderAts(); renderJobMatch();
+    });
   }
 
   function buildEntryCard(fields, entry, titleText, handlers) {
     const card = document.createElement("div");
     card.className = "entry-card";
+    card.dataset.dragItem = "1";
     const head = document.createElement("div");
     head.className = "entry-head";
-    head.innerHTML = `<strong>${esc(titleText)}</strong>`;
+    head.innerHTML = `<span class="entry-head-left"><span class="drag-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</span><strong>${esc(titleText)}</strong></span>`;
     const actions = document.createElement("div");
     actions.className = "entry-actions";
     actions.innerHTML = `
@@ -336,6 +365,53 @@
     if (j < 0 || j >= arr.length) return;
     [arr[i], arr[j]] = [arr[j], arr[i]];
     save(); renderSection(section); renderPreview();
+  }
+
+  function reorderArray(arr, from, to) {
+    const [item] = arr.splice(from, 1);
+    arr.splice(to, 0, item);
+  }
+
+  // Delegated native drag-and-drop for any list whose direct children carry
+  // data-drag-item and a .drag-handle. Bound once per container (re-renders
+  // replace children, not the container), so guard with a dataset flag.
+  function enableDragReorder(listEl, onReorder) {
+    if (listEl.dataset.dragBound) return;
+    listEl.dataset.dragBound = "1";
+    let dragIndex = null;
+
+    listEl.addEventListener("dragstart", (e) => {
+      const handle = e.target.closest(".drag-handle");
+      const item = e.target.closest("[data-drag-item]");
+      if (!handle || !item || !listEl.contains(item)) { e.preventDefault(); return; }
+      dragIndex = Array.prototype.indexOf.call(listEl.children, item);
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", String(dragIndex));
+      try { e.dataTransfer.setDragImage(item, 16, 16); } catch (_) {}
+      requestAnimationFrame(() => item.classList.add("dragging"));
+    });
+    listEl.addEventListener("dragend", () => {
+      listEl.querySelectorAll(".dragging").forEach((el) => el.classList.remove("dragging"));
+      listEl.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+      dragIndex = null;
+    });
+    listEl.addEventListener("dragover", (e) => {
+      if (dragIndex == null) return;
+      e.preventDefault();
+      const item = e.target.closest("[data-drag-item]");
+      if (!item || !listEl.contains(item)) return;
+      listEl.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+      item.classList.add("drag-over");
+    });
+    listEl.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const item = e.target.closest("[data-drag-item]");
+      listEl.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+      if (!item || dragIndex == null) return;
+      const dropIndex = Array.prototype.indexOf.call(listEl.children, item);
+      if (dropIndex !== dragIndex) onReorder(dragIndex, dropIndex);
+      dragIndex = null;
+    });
   }
 
   function bindAddButtons() {
@@ -384,6 +460,10 @@
             onChange: (headEl) => { headEl.textContent = item.heading || "New entry"; save(); renderPreview(); },
           }));
         });
+        enableDragReorder(list, (from, to) => {
+          reorderArray(cs.items, from, to);
+          save(); renderItems(); renderPreview();
+        });
       };
       renderItems();
       panel.appendChild(list);
@@ -408,6 +488,22 @@
     doc.customSections.push({ id, title: title.trim(), show: true, items: [] });
     doc.sectionOrder.push("custom:" + id);
     save(); renderLayoutList(); renderCustomSectionsPanels(); renderPreview();
+  }
+
+  function addReferencesPreset() {
+    const doc = state();
+    if (doc.customSections.some((cs) => cs.title.trim().toLowerCase() === "references")) {
+      showToast("You already have a References section.", "error");
+      return;
+    }
+    const id = "c" + Date.now();
+    doc.customSections.push({
+      id, title: "References", show: true,
+      items: [{ heading: "Available upon request", sub: "", dates: "", desc: "" }],
+    });
+    doc.sectionOrder.push("custom:" + id);
+    save(); renderLayoutList(); renderCustomSectionsPanels(); renderPreview();
+    showToast("References section added — edit or expand it below.", "success");
   }
 
   function deleteCustomSection(id) {
@@ -453,8 +549,10 @@
     doc.sectionOrder.forEach((key, i) => {
       const row = document.createElement("div");
       row.className = "layout-row" + (sectionShow(key) ? "" : " hidden-section");
+      row.dataset.dragItem = "1";
       const isCustom = key.startsWith("custom:");
       row.innerHTML = `
+        <span class="drag-handle" draggable="true" title="Drag to reorder" aria-hidden="true">⠿</span>
         <input type="checkbox" ${sectionShow(key) ? "checked" : ""} title="Show in resume">
         <span class="name">${esc(sectionLabel(key))}</span>
         <div class="move-btns">
@@ -473,6 +571,10 @@
       down.addEventListener("click", () => { moveSectionOrder(i, 1); });
       if (isCustom) row.querySelector(".del-custom").addEventListener("click", () => deleteCustomSection(key.slice(7)));
       wrap.appendChild(row);
+    });
+    enableDragReorder(wrap, (from, to) => {
+      reorderArray(doc.sectionOrder, from, to);
+      save(); renderLayoutList(); renderPreview();
     });
   }
 
@@ -537,13 +639,21 @@
     });
     fileInput.addEventListener("change", async () => {
       const f = fileInput.files[0]; if (!f) return;
-      if (f.size > 8 * 1024 * 1024) { alert("Please pick a photo under 8 MB."); return; }
+      if (f.size > 8 * 1024 * 1024) { showToast("Please pick a photo under 8 MB.", "error"); return; }
       const reader = new FileReader();
       reader.onload = () => openPhotoCrop(reader.result);
       reader.readAsDataURL(f);
       fileInput.value = "";
     });
     clearBtn.addEventListener("click", () => { state().photo = ""; clearBtn.hidden = true; save(); renderPreview(); });
+
+    document.getElementById("show-qr").addEventListener("change", (e) => {
+      state().showQR = e.target.checked;
+      if (e.target.checked && !(state().personal.website || state().personal.email)) {
+        showToast("Add a website/LinkedIn or email first — the QR code needs something to link to.", "error");
+      }
+      save(); renderPreview();
+    });
   }
 
   /* ---------------- Photo crop / reposition ---------------- */
@@ -651,6 +761,7 @@
     showPhoto.checked = !!doc.photo;
     document.getElementById("photo-picker").hidden = !showPhoto.checked;
     document.getElementById("btn-photo-clear").hidden = !doc.photo;
+    document.getElementById("show-qr").checked = !!doc.showQR;
   }
 
   /* ---------------- Preview rendering ---------------- */
@@ -659,8 +770,31 @@
     const bits = [p.email, p.phone, p.location, p.website].filter(Boolean);
     return bits.length ? `<div class="r-contact">${bits.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : "";
   }
-  function photoHTML(doc) {
-    return doc.photo ? `<img class="r-photo" src="${esc(doc.photo)}" alt="">` : "";
+  const qrCache = new Map();
+  function getQRDataURL(text) {
+    if (qrCache.has(text)) return qrCache.get(text);
+    let url = "";
+    if (window.qrcode) {
+      try {
+        const q = window.qrcode(0, "M");
+        q.addData(text);
+        q.make();
+        url = q.createDataURL(4, 2);
+      } catch (_) { url = ""; }
+    }
+    qrCache.set(text, url);
+    return url;
+  }
+
+  function headerExtrasHTML(doc) {
+    const bits = [];
+    if (doc.photo) bits.push(`<img class="r-photo" src="${esc(doc.photo)}" alt="">`);
+    if (doc.showQR) {
+      const text = doc.personal.website || doc.personal.email;
+      const url = text ? getQRDataURL(text) : "";
+      if (url) bits.push(`<img class="r-qr" src="${url}" alt="QR code linking to ${esc(text)}">`);
+    }
+    return bits.length ? `<div class="r-header-extras">${bits.join("")}</div>` : "";
   }
   function entryHTML(top, dates, sub, descLines) {
     let h = `<div class="r-entry"><div class="r-entry-top"><span class="r-role">${esc(top)}</span>`;
@@ -739,7 +873,7 @@
     const isCompact = doc.template === "compact";
     const header = `
       <header class="r-header">
-        ${photoHTML(doc)}
+        ${headerExtrasHTML(doc)}
         <h1 class="r-name">${esc(p.name || "Your Name")}</h1>
         ${p.title ? `<p class="r-title">${esc(p.title)}</p>` : ""}
         ${isSidebar ? "" : contactHTML(p)}
@@ -836,19 +970,37 @@
   function renderPreview() {
     const sheet = document.getElementById("resume-sheet");
     const doc = state();
+
+    // Crossfade only when the visual "look" actually changes (template, paper
+    // size, or the resume/cover-letter tab) — not on every keystroke.
+    const lookKey = previewTab + "|" + doc.template + "|" + doc.paperSize;
+    const changed = sheet.dataset.lookKey && sheet.dataset.lookKey !== lookKey;
+    sheet.dataset.lookKey = lookKey;
+    if (changed) sheet.style.opacity = "0";
+
     if (previewTab === "cover") {
       applySheetClass(sheet, doc);
       sheet.classList.add("template-letter");
       sheet.innerHTML = buildCoverLetterHTML(doc);
       document.getElementById("preview-template-name").textContent = "Cover Letter";
       document.getElementById("page-warning").hidden = true;
-      return;
+    } else {
+      applySheetClass(sheet, doc);
+      sheet.innerHTML = buildSheetHTML(doc);
+      document.getElementById("preview-template-name").textContent =
+        "Template: " + (TEMPLATES.find((t) => t.id === doc.template)?.name || doc.template);
+      checkPageOverflow(doc);
     }
-    applySheetClass(sheet, doc);
-    sheet.innerHTML = buildSheetHTML(doc);
-    document.getElementById("preview-template-name").textContent =
-      "Template: " + (TEMPLATES.find((t) => t.id === doc.template)?.name || doc.template);
-    checkPageOverflow(doc);
+
+    if (changed) {
+      requestAnimationFrame(() => {
+        sheet.style.transition = "opacity .22s ease";
+        sheet.style.opacity = "1";
+        setTimeout(() => { sheet.style.transition = ""; }, 260);
+      });
+    } else {
+      sheet.style.opacity = "";
+    }
   }
 
   /* ---------------- Sample data (used for template previews when the current resume is empty) ---------------- */
@@ -970,6 +1122,37 @@
     return hits;
   }
 
+  /* ---------------- Animated score ring ---------------- */
+
+  const RING_R = 15;
+  const RING_CIRCUMFERENCE = 2 * Math.PI * RING_R;
+
+  function ensureRing(hostId) {
+    const host = document.getElementById(hostId);
+    if (!host.dataset.ringInit) {
+      host.dataset.ringInit = "1";
+      host.innerHTML = `
+        <svg width="34" height="34" viewBox="0 0 36 36" class="score-ring-svg">
+          <circle cx="18" cy="18" r="${RING_R}" class="score-ring-track" stroke-width="3.5" fill="none"></circle>
+          <circle cx="18" cy="18" r="${RING_R}" class="score-ring-fill" stroke-width="3.5" fill="none"
+            stroke-dasharray="${RING_CIRCUMFERENCE}" stroke-dashoffset="${RING_CIRCUMFERENCE}"
+            transform="rotate(-90 18 18)"></circle>
+        </svg>
+        <span class="score-ring-text">—</span>`;
+    }
+    return host;
+  }
+
+  function setRing(hostId, pct, level) {
+    const host = ensureRing(hostId);
+    const circle = host.querySelector(".score-ring-fill");
+    const clamped = Math.max(0, Math.min(100, pct));
+    circle.style.strokeDashoffset = RING_CIRCUMFERENCE - (clamped / 100) * RING_CIRCUMFERENCE;
+    host.querySelector(".score-ring-text").textContent = pct + "%";
+    host.classList.remove("good", "ok", "bad", "empty");
+    host.classList.add(level);
+  }
+
   /* ---------------- ATS check ---------------- */
 
   function runAts() {
@@ -1007,9 +1190,7 @@
     const checks = runAts();
     const passed = checks.filter((x) => x.ok).length;
     const pct = Math.round((passed / checks.length) * 100);
-    const score = document.getElementById("ats-score");
-    score.textContent = pct + "%";
-    score.className = "ats-score " + (pct >= 80 ? "good" : pct >= 55 ? "ok" : "bad");
+    setRing("ats-score", pct, pct >= 80 ? "good" : pct >= 55 ? "ok" : "bad");
     document.getElementById("ats-list").innerHTML = checks.map((chk) => {
       const cls = chk.ok ? "pass" : chk.level;
       const icon = chk.ok ? "✓" : (chk.level === "fail" ? "✕" : "!");
@@ -1072,10 +1253,12 @@
     const jd = doc.jobDescription || "";
     const results = document.getElementById("jd-results");
     const hint = document.getElementById("jd-hint");
-    const scoreEl = document.getElementById("jd-score");
 
     if (!jd.trim()) {
-      results.hidden = true; hint.hidden = false; scoreEl.textContent = "—"; scoreEl.className = "ats-score";
+      results.hidden = true; hint.hidden = false;
+      const host = ensureRing("jd-score");
+      host.querySelector(".score-ring-text").textContent = "—";
+      host.classList.remove("good", "ok", "bad");
       return;
     }
     hint.hidden = true; results.hidden = false;
@@ -1088,8 +1271,7 @@
       (re.test(corpus) ? matched : missing).push(k);
     });
     const pct = keywords.length ? Math.round((matched.length / keywords.length) * 100) : 0;
-    scoreEl.textContent = pct + "%";
-    scoreEl.className = "ats-score " + (pct >= 70 ? "good" : pct >= 40 ? "ok" : "bad");
+    setRing("jd-score", pct, pct >= 70 ? "good" : pct >= 40 ? "ok" : "bad");
 
     const chip = (w, cls) => `<li class="jd-chip ${cls}">${esc(w)}</li>`;
     document.getElementById("jd-matched").innerHTML = matched.length
@@ -1153,7 +1335,7 @@
       e.stopPropagation();
       const id = btn.dataset.delete;
       if (!confirm(`Delete "${store.docs[id].name}"?`)) return;
-      delete store.docs[id]; delete history[id];
+      delete store.docs[id]; delete undoHistory[id];
       if (store.activeId === id) store.activeId = Object.keys(store.docs)[0];
       save(); reloadUI(); renderResumesMenu();
     }));
@@ -1388,6 +1570,7 @@
 
   function applyPendingImport() {
     if (!pendingImport) return;
+    const wasJson = pendingImport.kind === "json";
     const id = "r" + Date.now();
     if (pendingImport.kind === "json") {
       store.docs[id] = Object.assign(defaultDoc(pendingImport.data.name || "Imported"), pendingImport.data);
@@ -1405,6 +1588,49 @@
     store.activeId = id;
     save(); ensureHistory(id); reloadUI();
     closeUpload();
+    showToast(wasJson ? "Resume restored from backup." : "Imported! Review the parsed sections below.", "success");
+  }
+
+  /* ---------------- Password-protected backup (Web Crypto: PBKDF2 + AES-GCM) ---------------- */
+
+  function bytesToB64(bytes) {
+    let bin = "";
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin);
+  }
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  async function deriveAesKey(password, salt) {
+    const enc = new TextEncoder();
+    const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt, iterations: 150000, hash: "SHA-256" },
+      keyMaterial, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+    );
+  }
+
+  async function encryptDocForBackup(doc, password) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveAesKey(password, salt);
+    const plain = new TextEncoder().encode(JSON.stringify(doc));
+    const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain);
+    return {
+      resumeforgeEncrypted: true,
+      salt: bytesToB64(salt), iv: bytesToB64(iv), data: bytesToB64(new Uint8Array(cipher)),
+    };
+  }
+
+  async function decryptBackupEnvelope(envelope, password) {
+    const salt = b64ToBytes(envelope.salt), iv = b64ToBytes(envelope.iv), data = b64ToBytes(envelope.data);
+    const key = await deriveAesKey(password, salt);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data); // throws if password is wrong
+    return JSON.parse(new TextDecoder().decode(plain));
   }
 
   async function handleUploadedFile(file) {
@@ -1412,7 +1638,18 @@
     showUploadStage("progress");
     try {
       if (/\.json$/i.test(file.name)) {
-        const data = JSON.parse(await file.text());
+        let data = JSON.parse(await file.text());
+        if (data && data.resumeforgeEncrypted) {
+          const password = prompt("This backup is password-protected. Enter the password:");
+          if (!password) { showUploadStage("body"); return; }
+          try {
+            data = await decryptBackupEnvelope(data, password);
+          } catch (_) {
+            showToast("Incorrect password, or the file is corrupted.", "error");
+            showUploadStage("body");
+            return;
+          }
+        }
         pendingImport = { kind: "json", fileName: file.name, data };
       } else {
         const { text, parsed } = await window.ResumeParser.parseFile(file);
@@ -1421,8 +1658,37 @@
       renderImportReview();
     } catch (err) {
       console.error(err);
-      alert("Could not read that file: " + err.message);
+      showToast("Could not read that file: " + err.message, "error");
       showUploadStage("body");
+    }
+  }
+
+  /* ---------------- Shareable link (client-side, no server) ---------------- */
+
+  function buildShareLink(doc) {
+    if (!window.LZString) return "";
+    try {
+      const compressed = window.LZString.compressToEncodedURIComponent(JSON.stringify(doc));
+      return location.origin + location.pathname + "#share=" + compressed;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function checkSharedLinkOnLoad() {
+    const hash = location.hash;
+    if (!hash.startsWith("#share=") || !window.LZString) return;
+    const compressed = hash.slice("#share=".length);
+    history.replaceState(null, "", location.pathname + location.search); // don't re-trigger on refresh
+    try {
+      const json = window.LZString.decompressFromEncodedURIComponent(compressed);
+      if (!json) throw new Error("empty");
+      const data = JSON.parse(json);
+      pendingImport = { kind: "json", fileName: "Shared link", data };
+      openUpload();
+      renderImportReview();
+    } catch (_) {
+      showToast("That share link looks broken or incomplete.", "error");
     }
   }
 
@@ -1465,7 +1731,7 @@
         if (previewTab === "cover") await window.ResumeDocx.downloadCoverLetter(state());
         else await window.ResumeDocx.download(state());
       }
-      catch (err) { console.error(err); alert("DOCX export failed: " + err.message); }
+      catch (err) { console.error(err); showToast("DOCX export failed: " + err.message, "error"); }
       finally { btn.innerHTML = old; btn.disabled = false; }
     });
 
@@ -1477,6 +1743,40 @@
       a.href = URL.createObjectURL(blob);
       a.download = (doc.personal.name || "resume").replace(/\s+/g, "-").toLowerCase() + "-resumeforge.json";
       a.click(); URL.revokeObjectURL(a.href);
+    });
+
+    document.getElementById("btn-export-encrypted").addEventListener("click", async () => {
+      document.getElementById("more-dropdown").hidden = true;
+      const password = prompt("Choose a password to protect this backup. You'll need it to import the file later.");
+      if (!password) return;
+      if (password.length < 4) { showToast("Use at least 4 characters for the password.", "error"); return; }
+      try {
+        const doc = state();
+        const envelope = await encryptDocForBackup(doc, password);
+        const blob = new Blob([JSON.stringify(envelope)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = (doc.personal.name || "resume").replace(/\s+/g, "-").toLowerCase() + "-encrypted.json";
+        a.click(); URL.revokeObjectURL(a.href);
+        showToast("Encrypted backup downloaded. Keep the password safe — it can't be recovered.", "success");
+      } catch (err) {
+        console.error(err);
+        showToast("Encryption failed: " + err.message, "error");
+      }
+    });
+
+    document.getElementById("btn-share-link").addEventListener("click", async () => {
+      document.getElementById("more-dropdown").hidden = true;
+      const link = buildShareLink(state());
+      if (!link) { showToast("Couldn't build a share link right now.", "error"); return; }
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast(link.length > 6000
+          ? "Link copied! It's long since this resume has a lot of content — if a coworker's browser rejects it, use Backup (.json) instead."
+          : "Share link copied! Anyone who opens it can import a copy of this resume.", "success");
+      } catch (_) {
+        prompt("Copy this link:", link);
+      }
     });
 
     document.getElementById("btn-clear").addEventListener("click", () => {
@@ -1498,6 +1798,7 @@
     });
 
     document.getElementById("btn-add-custom-section").addEventListener("click", addCustomSection);
+    document.getElementById("btn-add-references").addEventListener("click", addReferencesPreset);
   }
 
   /* ---------------- Reload UI from state ---------------- */
@@ -1539,4 +1840,6 @@
   bindPreviewTabs();
   ensureHistory(store.activeId);
   reloadUI();
+  checkSharedLinkOnLoad();
+  window.addEventListener("hashchange", checkSharedLinkOnLoad);
 })();
