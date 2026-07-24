@@ -58,6 +58,7 @@
     </div>
 
     <button id="btn-theme" class="btn icon" title="Toggle light/dark app theme" aria-label="Toggle light/dark theme">🌙</button>
+    <button id="btn-shortcuts" class="btn icon" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">⌨</button>
 
     <div class="menu">
       <button id="btn-download" class="btn primary" title="Download your resume">⬇ Download <span class="caret">▾</span></button>
@@ -108,6 +109,9 @@
       </div>
       <div class="style-row">
         <label class="check-inline"><input type="checkbox" id="show-qr"> QR code <small class="muted">(links to your website/LinkedIn)</small></label>
+      </div>
+      <div class="style-row">
+        <label class="check-inline"><input type="checkbox" id="auto-shrink"> Shrink to fit one page</label>
       </div>
     </div>
 
@@ -196,6 +200,8 @@
       <div class="field"><label>Skills <small>(comma separated)</small></label>
         <textarea id="f-skills" rows="2" placeholder="JavaScript, React, Node.js, SQL, Git"></textarea>
       </div>
+      <label class="check-inline" style="margin-bottom:10px"><input type="checkbox" id="show-skill-levels"> Show proficiency levels</label>
+      <div id="skill-levels-list" class="skill-levels-list" hidden></div>
       <div class="field"><label>Languages <small>(comma separated)</small></label>
         <input id="f-languages" placeholder="English (Native), Spanish (Fluent)">
       </div>
@@ -307,6 +313,26 @@
         <div class="template-preview-frame"><div id="compare-sheet-b" class="sheet template-modern"></div></div>
       </div>
       <div id="compare-diff" class="review-summary"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Keyboard shortcuts modal -->
+<div id="shortcuts-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong>⌨ Keyboard shortcuts</strong>
+      <button class="btn icon" id="btn-shortcuts-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <ul class="shortcuts-list">
+        <li><kbd>Ctrl</kbd>+<kbd>Z</kbd><span>Undo</span></li>
+        <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd><span>Redo</span></li>
+        <li><kbd>Esc</kbd><span>Close any open menu or dialog</span></li>
+        <li><kbd>?</kbd><span>Show this help</span></li>
+        <li><span class="shortcuts-note">🔍</span><span>Click a template's magnifier to preview it full-size before switching</span></li>
+        <li><span class="shortcuts-note">⠿</span><span>Drag any handle to reorder entries or sections</span></li>
+      </ul>
     </div>
   </div>
 </div>

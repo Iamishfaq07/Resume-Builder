@@ -135,7 +135,14 @@
       skills: () => {
         if (show.skills === false) return;
         const skills = splitList(state.skills);
-        if (skills.length) children.push(sectionHeading("Skills"), bodyText(skills.join("  •  ")));
+        if (!skills.length) return;
+        const levels = state.skillLevels || {};
+        const label = (s) => {
+          if (!state.showSkillLevels) return s;
+          const lvl = levels[s.toLowerCase()] || 0;
+          return lvl ? `${s} (${"●".repeat(lvl)}${"○".repeat(5 - lvl)})` : s;
+        };
+        children.push(sectionHeading("Skills"), bodyText(skills.map(label).join("  •  ")));
       },
       certifications: () => {
         if (show.certifications === false) return;
@@ -164,7 +171,7 @@
         if (cs.show === false) return;
         const items = (cs.items || []).filter((it) => it.heading || it.desc);
         if (!items.length) return;
-        children.push(sectionHeading(cs.title || "Section"));
+        children.push(sectionHeading([cs.icon, cs.title || "Section"].filter(Boolean).join(" ")));
         items.forEach((it) => {
           children.push(entryTop(it.heading || "", it.dates || ""));
           if (it.sub) children.push(subLine(it.sub));

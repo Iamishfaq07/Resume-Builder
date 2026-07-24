@@ -90,12 +90,15 @@
       paperSize: "a4",
       photo: "",
       showQR: false,
+      autoShrink: false,
       sectionOrder: STD_SECTIONS.slice(),
       show: { summary: true, experience: true, education: true, projects: true, certifications: true, skills: true, languages: true, interests: true },
       personal: { name: "", title: "", email: "", phone: "", location: "", website: "", summary: "" },
       experience: [], education: [], projects: [], certifications: [],
       customSections: [],
       skills: "", languages: "", interests: "",
+      showSkillLevels: false,
+      skillLevels: {},
       jobDescription: "",
       versions: [],
       coverLetter: { recipient: "", company: "", greeting: "Dear Hiring Manager,", body: "", closing: "Sincerely," },
@@ -143,6 +146,7 @@
         if (!doc.sectionOrder.includes(key)) doc.sectionOrder.push(key);
         if (typeof cs.show !== "boolean") cs.show = true;
         if (!Array.isArray(cs.items)) cs.items = [];
+        if (!cs.icon) cs.icon = "✨";
       });
       // Drop stale custom refs.
       doc.sectionOrder = doc.sectionOrder.filter((k) => !k.startsWith("custom:") || doc.customSections.some((cs) => "custom:" + cs.id === k));
@@ -150,6 +154,7 @@
       STD_SECTIONS.forEach((k) => { if (!doc.sectionOrder.includes(k)) doc.sectionOrder.push(k); });
       ["experience", "education", "projects", "certifications"].forEach((k) => { if (!Array.isArray(doc[k])) doc[k] = []; });
       if (typeof doc.jobDescription !== "string") doc.jobDescription = "";
+      if (!doc.skillLevels || typeof doc.skillLevels !== "object") doc.skillLevels = {};
       if (!Array.isArray(doc.versions)) doc.versions = [];
       doc.coverLetter = Object.assign(
         { recipient: "", company: "", greeting: "Dear Hiring Manager,", body: "", closing: "Sincerely," },
@@ -275,6 +280,34 @@
     });
   }
 
+  /* ---------------- Keyboard shortcuts help ---------------- */
+
+  function openShortcutsHelp() { document.getElementById("shortcuts-modal").hidden = false; }
+  function closeShortcutsHelp() { document.getElementById("shortcuts-modal").hidden = true; }
+
+  // Bound once: closes any open custom-section icon popover on an outside click.
+  function bindIconPopoverDismiss() {
+    document.addEventListener("click", (e) => {
+      if (e.target.closest(".icon-picker-wrap")) return;
+      document.querySelectorAll(".icon-popover").forEach((p) => { p.hidden = true; });
+    });
+  }
+
+  function bindShortcutsHelp() {
+    document.getElementById("btn-shortcuts").addEventListener("click", openShortcutsHelp);
+    document.getElementById("btn-shortcuts-close").addEventListener("click", closeShortcutsHelp);
+    document.getElementById("shortcuts-modal").addEventListener("click", (e) => {
+      if (e.target.id === "shortcuts-modal") closeShortcutsHelp();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "?") return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable) return;
+      e.preventDefault();
+      openShortcutsHelp();
+    });
+  }
+
   /* ---------------- Personal fields ---------------- */
 
   const PERSONAL_MAP = {
@@ -289,7 +322,10 @@
     }
     for (const [id, key] of [["f-skills", "skills"], ["f-languages", "languages"], ["f-interests", "interests"]]) {
       const el = document.getElementById(id);
-      el.addEventListener("input", () => { state()[key] = el.value; save(); renderPreview(); renderAts(); renderJobMatch(); });
+      el.addEventListener("input", () => {
+        state()[key] = el.value; save(); renderPreview(); renderAts(); renderJobMatch();
+        if (key === "skills") renderSkillLevels();
+      });
     }
   }
 
@@ -299,6 +335,46 @@
     document.getElementById("f-skills").value = doc.skills || "";
     document.getElementById("f-languages").value = doc.languages || "";
     document.getElementById("f-interests").value = doc.interests || "";
+  }
+
+  /* ---------------- Skill proficiency levels ---------------- */
+
+  function renderSkillLevels() {
+    const doc = state();
+    const checkbox = document.getElementById("show-skill-levels");
+    checkbox.checked = !!doc.showSkillLevels;
+    const host = document.getElementById("skill-levels-list");
+    host.hidden = !doc.showSkillLevels;
+    if (!doc.showSkillLevels) return;
+
+    const skills = splitList(doc.skills);
+    host.innerHTML = skills.map((name) => {
+      const key = name.toLowerCase();
+      const level = doc.skillLevels[key] || 0;
+      const dots = [1, 2, 3, 4, 5].map((n) =>
+        `<button type="button" class="skill-dot ${n <= level ? "filled" : ""}" data-skill="${esc(key)}" data-level="${n}" aria-label="Set ${esc(name)} to level ${n} of 5"></button>`
+      ).join("");
+      return `<div class="skill-level-row"><span class="skill-level-name">${esc(name)}</span><span class="skill-dots">${dots}</span></div>`;
+    }).join("") || `<p class="muted small-inline">Add some skills above first.</p>`;
+
+    host.querySelectorAll(".skill-dot").forEach((dot) => {
+      dot.addEventListener("click", () => {
+        const key = dot.dataset.skill;
+        const n = parseInt(dot.dataset.level, 10);
+        // Clicking the dot matching the current rating again clears it.
+        const cleared = (doc.skillLevels[key] || 0) === n;
+        if (cleared) delete doc.skillLevels[key];
+        else doc.skillLevels[key] = n;
+        save(); renderSkillLevels(); renderPreview();
+      });
+    });
+  }
+
+  function bindSkillLevels() {
+    document.getElementById("show-skill-levels").addEventListener("change", (e) => {
+      state().showSkillLevels = e.target.checked;
+      save(); renderSkillLevels(); renderPreview();
+    });
   }
 
   /* ---------------- Repeatable sections (experience/education/projects/certs) ---------------- */
@@ -312,6 +388,10 @@
       list.appendChild(buildEntryCard(cfg.fields, entry, cfg.title(entry), {
         canUp: i > 0, canDown: i < doc[section].length - 1,
         onUp: () => move(section, i, -1), onDown: () => move(section, i, 1),
+        onDuplicate: () => {
+          doc[section].splice(i + 1, 0, JSON.parse(JSON.stringify(entry)));
+          save(); renderSection(section); renderPreview(); renderAts(); renderJobMatch();
+        },
         onDelete: () => { doc[section].splice(i, 1); save(); renderSection(section); renderPreview(); renderAts(); renderJobMatch(); },
         onChange: (headEl) => { headEl.textContent = cfg.title(entry); save(); renderPreview(); renderAts(); renderJobMatch(); },
       }));
@@ -334,9 +414,11 @@
     actions.innerHTML = `
       <button title="Move up" aria-label="Move up" ${handlers.canUp ? "" : "disabled"}>↑</button>
       <button title="Move down" aria-label="Move down" ${handlers.canDown ? "" : "disabled"}>↓</button>
+      <button class="dup" title="Duplicate" aria-label="Duplicate">⧉</button>
       <button class="del" title="Delete" aria-label="Delete">✕</button>`;
-    const [up, down, del] = actions.querySelectorAll("button");
-    up.onclick = handlers.onUp; down.onclick = handlers.onDown; del.onclick = handlers.onDelete;
+    const [up, down, dup, del] = actions.querySelectorAll("button");
+    up.onclick = handlers.onUp; down.onclick = handlers.onDown;
+    dup.onclick = handlers.onDuplicate; del.onclick = handlers.onDelete;
     head.appendChild(actions);
     card.appendChild(head);
 
@@ -438,13 +520,43 @@
 
       const titleRow = document.createElement("div");
       titleRow.className = "panel-title custom-section-title-row";
+
+      const iconBtn = document.createElement("button");
+      iconBtn.type = "button";
+      iconBtn.className = "icon-picker-btn";
+      iconBtn.title = "Change icon";
+      iconBtn.textContent = cs.icon || "✨";
+
+      const iconPopover = document.createElement("div");
+      iconPopover.className = "icon-popover";
+      iconPopover.hidden = true;
+      iconPopover.innerHTML = SECTION_ICON_CHOICES.map((ic) =>
+        `<button type="button" class="icon-choice" data-icon="${ic}">${ic}</button>`
+      ).join("");
+      iconPopover.querySelectorAll(".icon-choice").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          cs.icon = btn.dataset.icon;
+          iconBtn.textContent = cs.icon;
+          iconPopover.hidden = true;
+          save(); renderPreview(); renderLayoutList();
+        });
+      });
+      iconBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.querySelectorAll(".icon-popover").forEach((p) => { if (p !== iconPopover) p.hidden = true; });
+        iconPopover.hidden = !iconPopover.hidden;
+      });
+
       const titleInput = document.createElement("input");
       titleInput.value = cs.title || "Custom section";
       titleInput.addEventListener("input", () => {
         cs.title = titleInput.value;
         save(); renderLayoutList(); renderPreview();
       });
-      titleRow.append("✨", titleInput);
+      const iconWrap = document.createElement("span");
+      iconWrap.className = "icon-picker-wrap";
+      iconWrap.append(iconBtn, iconPopover);
+      titleRow.append(iconWrap, titleInput);
       panel.appendChild(titleRow);
 
       const list = document.createElement("div");
@@ -456,6 +568,7 @@
             canUp: i > 0, canDown: i < cs.items.length - 1,
             onUp: () => { const a = cs.items; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); renderItems(); renderPreview(); },
             onDown: () => { const a = cs.items; [a[i + 1], a[i]] = [a[i], a[i + 1]]; save(); renderItems(); renderPreview(); },
+            onDuplicate: () => { cs.items.splice(i + 1, 0, JSON.parse(JSON.stringify(item))); save(); renderItems(); renderPreview(); },
             onDelete: () => { cs.items.splice(i, 1); save(); renderItems(); renderPreview(); },
             onChange: (headEl) => { headEl.textContent = item.heading || "New entry"; save(); renderPreview(); },
           }));
@@ -480,12 +593,14 @@
     });
   }
 
+  const SECTION_ICON_CHOICES = ["✨", "🏆", "📚", "🎖", "🎓", "🌟", "🔬", "🎨", "🎵", "⚽", "🌐", "🧩", "🛠", "📌", "🎯", "💡", "🌱", "📎"];
+
   function addCustomSection() {
     const title = prompt("Name this section (e.g. Awards, Publications, Volunteer Work):", "Awards");
     if (!title || !title.trim()) return;
     const doc = state();
     const id = "c" + Date.now();
-    doc.customSections.push({ id, title: title.trim(), show: true, items: [] });
+    doc.customSections.push({ id, title: title.trim(), icon: "✨", show: true, items: [] });
     doc.sectionOrder.push("custom:" + id);
     save(); renderLayoutList(); renderCustomSectionsPanels(); renderPreview();
   }
@@ -498,7 +613,7 @@
     }
     const id = "c" + Date.now();
     doc.customSections.push({
-      id, title: "References", show: true,
+      id, title: "References", icon: "📎", show: true,
       items: [{ heading: "Available upon request", sub: "", dates: "", desc: "" }],
     });
     doc.sectionOrder.push("custom:" + id);
@@ -520,7 +635,7 @@
     if (key.startsWith("custom:")) {
       const id = key.slice(7);
       const cs = state().customSections.find((c) => c.id === id);
-      return cs ? cs.title : "Custom";
+      return cs ? [cs.icon, cs.title].filter(Boolean).join(" ") : "Custom";
     }
     return SECTION_LABELS[key] || key;
   }
@@ -654,6 +769,11 @@
       }
       save(); renderPreview();
     });
+
+    document.getElementById("auto-shrink").addEventListener("change", (e) => {
+      state().autoShrink = e.target.checked;
+      save(); renderPreview();
+    });
   }
 
   /* ---------------- Photo crop / reposition ---------------- */
@@ -762,6 +882,7 @@
     document.getElementById("photo-picker").hidden = !showPhoto.checked;
     document.getElementById("btn-photo-clear").hidden = !doc.photo;
     document.getElementById("show-qr").checked = !!doc.showQR;
+    document.getElementById("auto-shrink").checked = !!doc.autoShrink;
   }
 
   /* ---------------- Preview rendering ---------------- */
@@ -834,7 +955,12 @@
         .map((e) => entryHTML(e.name, e.year || "", e.issuer || "", [])).join("") || "");
 
     const skills = splitList(doc.skills);
-    s.skills = doc.show.skills && skills.length ? sectionHTML("Skills", `<ul class="r-chips">${skills.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
+    const skillChip = (x) => {
+      const level = doc.showSkillLevels ? (doc.skillLevels[x.toLowerCase()] || 0) : 0;
+      const dots = level ? `<span class="r-skill-dots">${"●".repeat(level)}${"○".repeat(5 - level)}</span>` : "";
+      return `<li>${esc(x)}${dots}</li>`;
+    };
+    s.skills = doc.show.skills && skills.length ? sectionHTML("Skills", `<ul class="r-chips">${skills.map(skillChip).join("")}</ul>`) : "";
 
     const langs = splitList(doc.languages);
     s.languages = doc.show.languages && langs.length ? sectionHTML("Languages", `<ul class="r-plainlist">${langs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : "";
@@ -846,7 +972,8 @@
       if (!cs.show) { s["custom:" + cs.id] = ""; return; }
       const inner = cs.items.filter((it) => it.heading || it.desc)
         .map((it) => entryHTML(it.heading || "", it.dates || "", it.sub || "", splitLines(it.desc))).join("");
-      s["custom:" + cs.id] = sectionHTML(cs.title || "Section", inner);
+      const heading = [cs.icon, cs.title || "Section"].filter(Boolean).join(" ");
+      s["custom:" + cs.id] = sectionHTML(heading, inner);
     });
 
     return s;
@@ -952,16 +1079,43 @@
     document.getElementById("tab-cover").addEventListener("click", () => setPreviewTab("cover"));
   }
 
+  const BASE_FONT_PT = { small: 9.5, normal: 10.5, large: 11.5 };
+  const SHRINK_MIN_PT = 7.5;
+
+  function applyShrinkToFit(doc) {
+    const sheet = document.getElementById("resume-sheet");
+    if (!doc.autoShrink) { sheet.style.removeProperty("--r-fs"); return false; }
+    const pageHeightPx = doc.paperSize === "letter" ? 11 * 96 : (297 / 25.4) * 96;
+    let fs = BASE_FONT_PT[doc.size] || 10.5;
+    sheet.style.setProperty("--r-fs", fs + "pt");
+    let guard = 0;
+    while (sheet.scrollHeight > pageHeightPx * 1.02 && fs > SHRINK_MIN_PT && guard < 24) {
+      fs -= 0.25;
+      sheet.style.setProperty("--r-fs", fs + "pt");
+      guard++;
+    }
+    return fs < (BASE_FONT_PT[doc.size] || 10.5);
+  }
+
   function checkPageOverflow(doc) {
     const banner = document.getElementById("page-warning");
     if (previewTab !== "resume") { banner.hidden = true; return; }
     const sheet = document.getElementById("resume-sheet");
+    const shrunk = applyShrinkToFit(doc);
     const pageHeightPx = doc.paperSize === "letter" ? 11 * 96 : (297 / 25.4) * 96;
     const h = sheet.scrollHeight;
-    if (h > pageHeightPx * 1.03) {
+    const overflowing = h > pageHeightPx * 1.03;
+
+    banner.classList.toggle("page-warning-ok", !overflowing && shrunk);
+    if (overflowing) {
       const pages = Math.ceil(h / pageHeightPx);
       banner.hidden = false;
-      banner.textContent = `⚠ This resume runs about ${pages} pages. Consider shortening bullets, hiding a section in Layout, or trying the Compact template.`;
+      banner.textContent = shrunk
+        ? `⚠ Even with Shrink to fit, this resume runs about ${pages} pages. Consider hiding a section in Layout or trying the Compact template.`
+        : `⚠ This resume runs about ${pages} pages. Try "Shrink to fit", shortening bullets, hiding a section in Layout, or the Compact template.`;
+    } else if (shrunk) {
+      banner.hidden = false;
+      banner.textContent = "✓ Shrunk to fit one page.";
     } else {
       banner.hidden = true;
     }
@@ -1438,6 +1592,7 @@
       closeTemplatePreview();
       closeCompare();
       closePhotoCrop();
+      closeShortcutsHelp();
     });
   }
 
@@ -1812,6 +1967,7 @@
     renderSwatches();
     refreshStyleControls();
     refreshCoverLetterInputs();
+    renderSkillLevels();
     renderPreview();
     renderAts();
     refreshJobMatch();
@@ -1838,6 +1994,9 @@
   bindPhotoCrop();
   bindCoverLetter();
   bindPreviewTabs();
+  bindSkillLevels();
+  bindShortcutsHelp();
+  bindIconPopoverDismiss();
   ensureHistory(store.activeId);
   reloadUI();
   checkSharedLinkOnLoad();

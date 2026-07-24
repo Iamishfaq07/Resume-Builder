@@ -213,6 +213,21 @@ body {
 .field textarea { resize: vertical; min-height: 40px; }
 .check-inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--muted); font-size: 12.5px; cursor: pointer; }
 
+/* ---- Skill proficiency levels (editor) ---- */
+.skill-levels-list {
+  display: flex; flex-direction: column; gap: 6px; margin: -2px 0 12px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px;
+}
+.skill-level-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.skill-level-name { font-size: 13px; font-weight: 600; }
+.skill-dots { display: flex; gap: 3px; }
+.skill-dot {
+  width: 13px; height: 13px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 1.5px solid var(--muted); background: transparent;
+}
+.skill-dot.filled { background: var(--brand); border-color: var(--brand); }
+.skill-dot:hover { border-color: var(--brand); }
+
 /* ---- Entry cards ---- */
 .entry-list { display: flex; flex-direction: column; gap: 10px; }
 .entry-card {
@@ -229,6 +244,7 @@ body {
 }
 .entry-actions button:hover { background: var(--line); color: var(--ink); }
 .entry-actions button.del:hover { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+.entry-actions button.dup:hover { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
 
 /* ---- Drag-and-drop reordering ---- */
 .drag-handle {
@@ -390,6 +406,17 @@ body {
 .muted.small { font-size: 12.5px; margin-top: 14px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
+/* ---- Keyboard shortcuts modal ---- */
+.shortcuts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.shortcuts-list li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.shortcuts-list li span:last-child { color: var(--muted); }
+.shortcuts-list kbd {
+  font-family: inherit; font-size: 12px; font-weight: 700; color: var(--ink);
+  background: var(--panel-2); border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 5px; padding: 3px 7px; min-width: 20px; text-align: center;
+}
+.shortcuts-note { font-size: 15px; min-width: 20px; text-align: center; }
+
 /* ---- Import review ---- */
 .review-lead { font-weight: 700; margin: 0 0 12px; }
 .review-summary {
@@ -445,6 +472,25 @@ body {
 }
 .custom-section-title-row input:focus { outline: none; border-bottom-color: var(--brand); }
 
+.icon-picker-wrap { position: relative; flex-shrink: 0; }
+.icon-picker-btn {
+  font-size: 17px; line-height: 1; border: 1px solid transparent; background: transparent;
+  border-radius: 6px; padding: 3px 5px; cursor: pointer;
+}
+.icon-picker-btn:hover { background: var(--panel-2); border-color: var(--line); }
+.icon-popover {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg); padding: 6px; display: grid;
+  grid-template-columns: repeat(6, 1fr); gap: 2px; width: 190px;
+  animation: pop .12s var(--ease);
+}
+.icon-choice {
+  font-size: 17px; border: none; background: transparent; border-radius: 6px;
+  padding: 5px; cursor: pointer; line-height: 1;
+}
+.icon-choice:hover { background: var(--panel-2); }
+
 /* ---- Preview tabs (Resume / Cover Letter) ---- */
 .preview-tabs { display: flex; gap: 4px; }
 .preview-tab {
@@ -459,6 +505,10 @@ body {
   margin: 0; padding: 8px 18px; font-size: 12.5px; font-weight: 600;
   background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn);
   border-bottom: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+}
+.page-warning.page-warning-ok {
+  background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok);
+  border-bottom-color: color-mix(in srgb, var(--ok) 30%, transparent);
 }
 
 /* ---- ATS extras: experience duration + wording tips ---- */

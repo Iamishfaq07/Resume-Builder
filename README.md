@@ -69,6 +69,16 @@ No server, no accounts, no watermarks — your data never leaves your computer.
 - **Toast notifications, an animated ATS score ring, drag-and-drop reordering,
   and crossfade transitions** on template/theme switches — small motion details
   instead of native alert boxes and instant snaps
+- **📏 Shrink to fit one page** — automatically reduces the font size step by step
+  until your resume fits a single page, working alongside the overflow warning
+- **⧉ Duplicate entry** — clone any experience/education/project/certification/
+  custom-section entry in one click instead of retyping it
+- **⭐ Skill proficiency levels** — optional 5-dot rating per skill, shown as dots
+  next to the skill in both the live preview and the DOCX export
+- **⌨ Keyboard shortcuts help** — press `?` (or the toolbar button) to see every
+  shortcut in one place
+- **🏆 Custom section icons** — pick an emoji for each custom section from a
+  quick picker, shown in the editor, the Layout panel, and the resume itself
 - **100% offline-capable** — every library (pdf.js, mammoth, docx.js, qrcode.js,
   lz-string) is vendored; no CDN, no tracking, no account, no upload
 
