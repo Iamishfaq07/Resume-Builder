@@ -380,8 +380,22 @@ body {
   transform-origin: top center;
   flex-shrink: 0;
   transition: box-shadow .2s;
+  position: relative;
 }
 .sheet.paper-letter { width: 8.5in; min-height: 11in; }
+
+/* ---- Multi-page break indicators in the live preview ---- */
+.page-break-marker {
+  position: absolute; left: 0; right: 0; height: 0;
+  border-top: 2px dashed color-mix(in srgb, var(--brand) 55%, transparent);
+  pointer-events: none;
+}
+.page-break-marker span {
+  position: absolute; top: 4px; right: 8px;
+  font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+  color: #fff; background: color-mix(in srgb, var(--brand) 85%, #000 0%);
+  padding: 2px 7px; border-radius: 4px;
+}
 
 /* ---- Modal ---- */
 .modal {
@@ -659,6 +673,19 @@ body {
   letter-spacing: .04em; color: var(--muted);
 }
 
+/* ---- Template gallery filter chips ---- */
+.tpl-filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tpl-filter-chip {
+  font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  padding: 6px 13px; border-radius: 999px; border: 1.5px solid var(--line);
+  background: var(--panel-2); color: var(--muted);
+  transition: background .15s, border-color .15s, color .15s;
+}
+.tpl-filter-chip:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); color: var(--ink); }
+.tpl-filter-chip.active {
+  background: linear-gradient(135deg, var(--brand), var(--brand-2)); border-color: transparent; color: var(--brand-ink);
+}
+
 /* ---- Bigger template gallery on the Template step ---- */
 .template-grid-hero { grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .template-grid-hero .template-thumb { height: 84px; }
@@ -677,6 +704,15 @@ body {
 .score-ring.big .score-ring-svg { width: 96px; height: 96px; }
 .score-ring.big .score-ring-text { font-size: 22px; }
 .finish-score-label { font-size: 12.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+
+/* ---- Resume stats badges (word count / read time / pages) ---- */
+.resume-stats-row { display: flex; justify-content: center; gap: 10px; margin: -2px 0 4px; flex-wrap: wrap; }
+.stat-badge {
+  display: flex; align-items: baseline; gap: 5px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 14px; font-size: 12.5px; color: var(--muted); font-weight: 600;
+}
+.stat-badge strong { font-size: 14px; font-weight: 800; color: var(--ink); }
 
 /* ---- Wizard nav footer ---- */
 .wizard-nav {
@@ -702,7 +738,7 @@ body {
 /* ---- Print: only the resume ---- */
 @media print {
   body { background: #fff; }
-  .topbar, .editor, .preview-toolbar, .modal, .page-warning, .toast-host { display: none !important; }
+  .topbar, .editor, .preview-toolbar, .modal, .page-warning, .toast-host, .page-break-marker, .resume-stats-row { display: none !important; }
   .workspace { display: block; height: auto; }
   .preview-pane { background: #fff; overflow: visible; display: block; }
   .preview-scroll { overflow: visible; padding: 0; display: block; }

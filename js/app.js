@@ -6,19 +6,24 @@
   const THEME_KEY = "resumeforge.theme";
 
   const TEMPLATES = [
-    { id: "modern",    name: "Modern" },
-    { id: "faang",     name: "FAANG" },
-    { id: "classic",   name: "Classic" },
-    { id: "sidebar",   name: "Sidebar" },
-    { id: "minimal",   name: "Minimal" },
-    { id: "elegant",   name: "Elegant" },
-    { id: "bold",      name: "Bold" },
-    { id: "executive", name: "Executive" },
-    { id: "creative",  name: "Creative" },
-    { id: "tech",      name: "Tech (Dark)" },
-    { id: "compact",   name: "Compact" },
-    { id: "academic",  name: "Academic" },
+    { id: "modern",    name: "Modern",     tags: ["ats", "simple"] },
+    { id: "faang",     name: "FAANG",      tags: ["ats", "simple"] },
+    { id: "classic",   name: "Classic",    tags: ["ats", "traditional"] },
+    { id: "sidebar",   name: "Sidebar",    tags: ["two-column"] },
+    { id: "minimal",   name: "Minimal",    tags: ["ats", "simple"] },
+    { id: "elegant",   name: "Elegant",    tags: ["traditional"] },
+    { id: "bold",      name: "Bold",       tags: ["creative"] },
+    { id: "executive", name: "Executive",  tags: ["traditional"] },
+    { id: "creative",  name: "Creative",   tags: ["creative"] },
+    { id: "tech",      name: "Tech (Dark)", tags: ["dark", "creative"] },
+    { id: "compact",   name: "Compact",    tags: ["two-column", "ats"] },
+    { id: "academic",  name: "Academic",   tags: ["traditional", "ats"] },
   ];
+  const TEMPLATE_TAG_LABELS = {
+    ats: "ATS-friendly", simple: "Simple", traditional: "Traditional",
+    creative: "Creative", "two-column": "Two-column", dark: "Dark",
+  };
+  let templateFilter = "all";
 
   const ACCENTS = ["#4f46e5", "#0d9488", "#7c3aed", "#e11d48", "#d97706", "#0f172a"];
 
@@ -742,10 +747,32 @@
 
   /* ---------------- Template & style pickers ---------------- */
 
+  function renderTemplateFilters() {
+    const bar = document.getElementById("template-filter-bar");
+    if (!bar) return;
+    const tags = ["all", ...Object.keys(TEMPLATE_TAG_LABELS)];
+    bar.innerHTML = tags.map((tag) => {
+      const label = tag === "all" ? "All" : TEMPLATE_TAG_LABELS[tag];
+      return `<button type="button" class="tpl-filter-chip${tag === templateFilter ? " active" : ""}" data-filter="${tag}">${esc(label)}</button>`;
+    }).join("");
+    bar.querySelectorAll(".tpl-filter-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        templateFilter = btn.dataset.filter;
+        renderTemplateFilters();
+        renderTemplatePicker();
+      });
+    });
+  }
+
   function renderTemplatePicker() {
     const grid = document.getElementById("template-grid");
     grid.innerHTML = "";
-    TEMPLATES.forEach((t) => {
+    const visible = templateFilter === "all" ? TEMPLATES : TEMPLATES.filter((t) => t.tags.includes(templateFilter));
+    if (!visible.length) {
+      grid.innerHTML = `<div class="dropdown-empty">No templates match this filter.</div>`;
+      return;
+    }
+    visible.forEach((t) => {
       const card = document.createElement("div");
       card.className = "template-card" + (state().template === t.id ? " active" : "");
       card.setAttribute("role", "button");
@@ -1161,6 +1188,38 @@
     }
   }
 
+  function renderPageBreaks(doc) {
+    const sheet = document.getElementById("resume-sheet");
+    sheet.querySelectorAll(".page-break-marker").forEach((el) => el.remove());
+    if (previewTab !== "resume") return;
+    const pageHeightPx = doc.paperSize === "letter" ? 11 * 96 : (297 / 25.4) * 96;
+    const totalPages = Math.max(1, Math.ceil(sheet.scrollHeight / pageHeightPx));
+    for (let i = 1; i < totalPages; i++) {
+      const marker = document.createElement("div");
+      marker.className = "page-break-marker";
+      marker.style.top = (pageHeightPx * i) + "px";
+      marker.innerHTML = `<span>Page ${i + 1}</span>`;
+      sheet.appendChild(marker);
+    }
+  }
+
+  function renderResumeStats(doc) {
+    const row = document.getElementById("resume-stats-row");
+    if (!row) return;
+    if (previewTab !== "resume") { row.innerHTML = ""; return; }
+    const sheet = document.getElementById("resume-sheet");
+    const text = (sheet.textContent || "").trim();
+    const words = text ? text.split(/\s+/).length : 0;
+    const readMins = Math.max(1, Math.round(words / 200));
+    const pageHeightPx = doc.paperSize === "letter" ? 11 * 96 : (297 / 25.4) * 96;
+    const pages = Math.max(1, Math.ceil(sheet.scrollHeight / pageHeightPx));
+    row.innerHTML = `
+      <div class="stat-badge"><strong>${words}</strong><span>words</span></div>
+      <div class="stat-badge"><strong>${readMins}</strong><span>min read</span></div>
+      <div class="stat-badge"><strong>${pages}</strong><span>page${pages === 1 ? "" : "s"}</span></div>
+    `;
+  }
+
   function renderPreview() {
     const sheet = document.getElementById("resume-sheet");
     const doc = state();
@@ -1184,6 +1243,8 @@
       document.getElementById("preview-template-name").textContent =
         "Template: " + (TEMPLATES.find((t) => t.id === doc.template)?.name || doc.template);
       checkPageOverflow(doc);
+      renderPageBreaks(doc);
+      renderResumeStats(doc);
     }
 
     if (changed) {
@@ -1300,14 +1361,32 @@
     { re: /\bhard[- ]?working\b/i, tip: "show it with a measurable result instead of stating the trait" },
   ];
 
+  function snippet(text, max) {
+    max = max || 46;
+    return text.length > max ? text.slice(0, max).trim() + "…" : text;
+  }
+
   function findWeakPhrasing(doc) {
     const hits = [];
     const scan = (lines, label) => {
       lines.forEach((line) => {
+        if (hits.length >= 6) return;
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        let matched = false;
         WEAK_PHRASES.forEach((w) => {
-          if (hits.length >= 5) return;
-          if (w.re.test(line) && !hits.some((h) => h.tip === w.tip && h.label === label)) hits.push({ label, tip: w.tip });
+          if (hits.length >= 6 || matched) return;
+          if (w.re.test(trimmed) && !hits.some((h) => h.tip === w.tip && h.label === label)) {
+            hits.push({ label, quote: snippet(trimmed), tip: w.tip });
+            matched = true;
+          }
         });
+        if (!matched && hits.length < 6 && trimmed.length >= 25 && !/\d|%|\$/.test(trimmed)) {
+          hits.push({
+            label, quote: snippet(trimmed),
+            tip: "no number here — add a metric to show impact, e.g. \"...by 30%\", \"$2M\", \"12 releases\"",
+          });
+        }
       });
     };
     doc.experience.forEach((e, i) => scan(splitLines(e.desc), `Experience #${i + 1}`));
@@ -1403,7 +1482,7 @@
     if (tips.length) {
       tipsEl.hidden = false;
       tipsEl.innerHTML = `<div class="ats-tips-lead">💡 Wording tips</div>` +
-        tips.map((t) => `<div class="ats-tip">${esc(t.label)}: ${esc(t.tip)}</div>`).join("");
+        tips.map((t) => `<div class="ats-tip"><strong>${esc(t.label)}</strong> — "${esc(t.quote)}"<br>${esc(t.tip)}</div>`).join("");
     } else {
       tipsEl.hidden = true;
       tipsEl.innerHTML = "";
@@ -2005,6 +2084,7 @@
     Object.keys(SECTIONS).forEach(renderSection);
     renderCustomSectionsPanels();
     renderLayoutList();
+    renderTemplateFilters();
     renderTemplatePicker();
     renderSwatches();
     refreshStyleControls();
