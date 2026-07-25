@@ -112,6 +112,8 @@
   let store = loadStore();
   let zoom = 1;
   let previewTab = "resume"; // "resume" | "cover"
+  let wizardStep = 1;
+  const WIZARD_STEP_COUNT = 7;
   let isRestoring = false;
   const undoHistory = {}; // docId -> { stack: [json,...], index } — named to avoid shadowing window.history
   const state = () => store.docs[store.activeId];
@@ -306,6 +308,44 @@
       e.preventDefault();
       openShortcutsHelp();
     });
+  }
+
+  /* ---------------- Wizard step flow ---------------- */
+
+  const WIZARD_STEP_LABELS = {
+    1: "Template", 2: "About You", 3: "Experience", 4: "Education",
+    5: "Skills", 6: "Extras", 7: "Finish",
+  };
+
+  function setWizardStep(n) {
+    wizardStep = Math.max(1, Math.min(WIZARD_STEP_COUNT, n));
+
+    document.querySelectorAll("#editor [data-step]").forEach((el) => {
+      el.hidden = Number(el.dataset.step) !== wizardStep;
+    });
+
+    document.querySelectorAll(".wizard-step-btn").forEach((btn) => {
+      const step = Number(btn.dataset.gotoStep);
+      btn.classList.toggle("active", step === wizardStep);
+      btn.classList.toggle("done", step < wizardStep);
+    });
+
+    document.getElementById("workspace").classList.toggle("step-template", wizardStep === 1);
+    document.getElementById("wizard-back").disabled = wizardStep === 1;
+    document.getElementById("wizard-next").hidden = wizardStep === WIZARD_STEP_COUNT;
+    document.getElementById("wizard-progress-text").textContent =
+      `Step ${wizardStep} of ${WIZARD_STEP_COUNT} — ${WIZARD_STEP_LABELS[wizardStep]}`;
+
+    const editorEl = document.getElementById("editor");
+    if (editorEl) editorEl.scrollTop = 0;
+  }
+
+  function bindWizard() {
+    document.querySelectorAll(".wizard-step-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setWizardStep(Number(btn.dataset.gotoStep)));
+    });
+    document.getElementById("wizard-back").addEventListener("click", () => setWizardStep(wizardStep - 1));
+    document.getElementById("wizard-next").addEventListener("click", () => setWizardStep(wizardStep + 1));
   }
 
   /* ---------------- Personal fields ---------------- */
@@ -1497,6 +1537,7 @@
       const id = "r" + Date.now();
       store.docs[id] = defaultDoc("Untitled Resume");
       store.activeId = id; save(); ensureHistory(id); reloadUI(); dd.hidden = true;
+      setWizardStep(1);
     });
     dd.querySelector("[data-duplicate]")?.addEventListener("click", () => {
       const id = "r" + Date.now();
@@ -1743,6 +1784,7 @@
     store.activeId = id;
     save(); ensureHistory(id); reloadUI();
     closeUpload();
+    setWizardStep(7);
     showToast(wasJson ? "Resume restored from backup." : "Imported! Review the parsed sections below.", "success");
   }
 
@@ -1997,8 +2039,10 @@
   bindSkillLevels();
   bindShortcutsHelp();
   bindIconPopoverDismiss();
+  bindWizard();
   ensureHistory(store.activeId);
   reloadUI();
+  setWizardStep(1);
   checkSharedLinkOnLoad();
   window.addEventListener("hashchange", checkSharedLinkOnLoad);
 })();

@@ -70,14 +70,32 @@
   </div>
 </header>
 
-<main class="workspace">
+<!-- ===================== WIZARD STEPPER ===================== -->
+<div class="wizard-stepper-bar">
+  <div class="wizard-stepper" id="wizard-stepper">
+    <button class="wizard-step-btn" data-goto-step="1"><span class="wizard-step-num">1</span><span class="wizard-step-label">Template</span></button>
+    <button class="wizard-step-btn" data-goto-step="2"><span class="wizard-step-num">2</span><span class="wizard-step-label">About You</span></button>
+    <button class="wizard-step-btn" data-goto-step="3"><span class="wizard-step-num">3</span><span class="wizard-step-label">Experience</span></button>
+    <button class="wizard-step-btn" data-goto-step="4"><span class="wizard-step-num">4</span><span class="wizard-step-label">Education</span></button>
+    <button class="wizard-step-btn" data-goto-step="5"><span class="wizard-step-num">5</span><span class="wizard-step-label">Skills</span></button>
+    <button class="wizard-step-btn" data-goto-step="6"><span class="wizard-step-num">6</span><span class="wizard-step-label">Extras</span></button>
+    <button class="wizard-step-btn" data-goto-step="7"><span class="wizard-step-num">7</span><span class="wizard-step-label">Finish</span></button>
+  </div>
+</div>
+
+<main class="workspace" id="workspace">
 
   <!-- ===================== EDITOR ===================== -->
   <section class="editor" id="editor">
 
-    <div class="panel" data-panel="template">
-      <h2 class="panel-title">🎨 Template &amp; Style</h2>
-      <div class="template-grid" id="template-grid"></div>
+    <div class="wizard-hero" data-step="1">
+      <h1>Choose a template to get started</h1>
+      <p>Pick a look — you can change it anytime. Every template supports the same content, so nothing is lost by switching later.</p>
+    </div>
+
+    <div class="panel" data-panel="template" data-step="1">
+      <div class="template-grid template-grid-hero" id="template-grid"></div>
+      <h3 class="panel-subhead">Style</h3>
       <div class="style-row">
         <label>Accent</label>
         <div class="swatches" id="swatches"></div>
@@ -115,49 +133,8 @@
       </div>
     </div>
 
-    <div class="panel" data-panel="layout">
-      <h2 class="panel-title">📐 Layout <small class="muted">reorder &amp; show/hide sections</small></h2>
-      <div id="layout-list" class="layout-list"></div>
-      <div class="layout-add-row">
-        <button class="btn add" id="btn-add-custom-section">+ Add custom section</button>
-        <button class="btn add" id="btn-add-references">+ Add References</button>
-      </div>
-    </div>
-
-    <div class="panel" data-panel="ats">
-      <h2 class="panel-title">✅ ATS check <span id="ats-score" class="score-ring">—</span></h2>
-      <p id="ats-experience" class="ats-experience" hidden></p>
-      <ul id="ats-list" class="ats-list"></ul>
-      <div id="ats-tips" class="ats-tips" hidden></div>
-    </div>
-
-    <div class="panel" data-panel="jobmatch">
-      <h2 class="panel-title">🎯 Job Match <span id="jd-score" class="score-ring">—</span></h2>
-      <div class="field"><label>Paste a job description</label>
-        <textarea id="jd-text" rows="4" placeholder="Paste the job posting here to see how well your resume matches its keywords…"></textarea>
-      </div>
-      <p id="jd-hint" class="muted small-inline">Paste a job description above to see your keyword match.</p>
-      <div id="jd-results" hidden>
-        <div class="jd-block"><dt>Matched keywords</dt><ul id="jd-matched" class="jd-chips"></ul></div>
-        <div class="jd-block"><dt>Possibly missing</dt><ul id="jd-missing" class="jd-chips"></ul></div>
-      </div>
-    </div>
-
-    <div class="panel" data-panel="cover">
-      <h2 class="panel-title">✉️ Cover Letter</h2>
-      <div class="grid-2">
-        <div class="field"><label>Company</label><input id="cl-company" placeholder="Acme Corp"></div>
-        <div class="field"><label>Recipient (optional)</label><input id="cl-recipient" placeholder="Hiring Manager"></div>
-      </div>
-      <div class="field"><label>Greeting</label><input id="cl-greeting" placeholder="Dear Hiring Manager,"></div>
-      <div class="field"><label>Body <small>(separate paragraphs with a blank line)</small></label>
-        <textarea id="cl-body" rows="8" placeholder="I'm excited to apply for the Senior Engineer role at Acme Corp…"></textarea>
-      </div>
-      <div class="field"><label>Closing</label><input id="cl-closing" placeholder="Sincerely,"></div>
-    </div>
-
-    <div class="panel" data-panel="personal">
-      <h2 class="panel-title">👤 Personal Info</h2>
+    <div class="panel" data-panel="personal" data-step="2">
+      <h2 class="panel-title">👤 About You</h2>
       <div class="grid-2">
         <div class="field"><label>Full name</label><input id="f-name" placeholder="Jane Doe"></div>
         <div class="field"><label>Job title</label><input id="f-title" placeholder="Senior Software Engineer"></div>
@@ -171,31 +148,19 @@
       </div>
     </div>
 
-    <div class="panel" data-panel="experience">
+    <div class="panel" data-panel="experience" data-step="3">
       <h2 class="panel-title">💼 Work Experience</h2>
       <div id="list-experience" class="entry-list"></div>
       <button class="btn add" data-add="experience">+ Add experience</button>
     </div>
 
-    <div class="panel" data-panel="education">
+    <div class="panel" data-panel="education" data-step="4">
       <h2 class="panel-title">🎓 Education</h2>
       <div id="list-education" class="entry-list"></div>
       <button class="btn add" data-add="education">+ Add education</button>
     </div>
 
-    <div class="panel" data-panel="projects">
-      <h2 class="panel-title">🚀 Projects</h2>
-      <div id="list-projects" class="entry-list"></div>
-      <button class="btn add" data-add="projects">+ Add project</button>
-    </div>
-
-    <div class="panel" data-panel="certifications">
-      <h2 class="panel-title">📜 Certifications</h2>
-      <div id="list-certifications" class="entry-list"></div>
-      <button class="btn add" data-add="certifications">+ Add certification</button>
-    </div>
-
-    <div class="panel" data-panel="skills">
+    <div class="panel" data-panel="skills" data-step="5">
       <h2 class="panel-title">🛠 Skills &amp; Languages</h2>
       <div class="field"><label>Skills <small>(comma separated)</small></label>
         <textarea id="f-skills" rows="2" placeholder="JavaScript, React, Node.js, SQL, Git"></textarea>
@@ -210,9 +175,89 @@
       </div>
     </div>
 
-    <div id="custom-sections-host"></div>
+    <div class="wizard-hero wizard-hero-sm" data-step="6">
+      <h1>Optional extras</h1>
+      <p>Projects, certifications, extra sections, and section order — add whatever's relevant and skip the rest.</p>
+    </div>
+
+    <div class="panel" data-panel="projects" data-step="6">
+      <h2 class="panel-title">🚀 Projects</h2>
+      <div id="list-projects" class="entry-list"></div>
+      <button class="btn add" data-add="projects">+ Add project</button>
+    </div>
+
+    <div class="panel" data-panel="certifications" data-step="6">
+      <h2 class="panel-title">📜 Certifications</h2>
+      <div id="list-certifications" class="entry-list"></div>
+      <button class="btn add" data-add="certifications">+ Add certification</button>
+    </div>
+
+    <div id="custom-sections-host" data-step="6"></div>
+
+    <div class="panel" data-panel="layout" data-step="6">
+      <h2 class="panel-title">📐 Layout <small class="muted">reorder &amp; show/hide sections</small></h2>
+      <div id="layout-list" class="layout-list"></div>
+      <div class="layout-add-row">
+        <button class="btn add" id="btn-add-custom-section">+ Add custom section</button>
+        <button class="btn add" id="btn-add-references">+ Add References</button>
+      </div>
+    </div>
+
+    <div class="wizard-hero wizard-hero-sm" data-step="7">
+      <h1>Your resume is ready to shine</h1>
+      <p>Check your score, tailor it to a job posting, then download.</p>
+    </div>
+
+    <div class="finish-score-row" data-step="7">
+      <div class="finish-score-card">
+        <span id="ats-score" class="score-ring big">—</span>
+        <div class="finish-score-label">ATS Score</div>
+      </div>
+      <div class="finish-score-card">
+        <span id="jd-score" class="score-ring big">—</span>
+        <div class="finish-score-label">Job Match</div>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="ats" data-step="7">
+      <h2 class="panel-title">✅ ATS check</h2>
+      <p id="ats-experience" class="ats-experience" hidden></p>
+      <ul id="ats-list" class="ats-list"></ul>
+      <div id="ats-tips" class="ats-tips" hidden></div>
+    </div>
+
+    <div class="panel" data-panel="jobmatch" data-step="7">
+      <h2 class="panel-title">🎯 Job Match</h2>
+      <div class="field"><label>Paste a job description</label>
+        <textarea id="jd-text" rows="4" placeholder="Paste the job posting here to see how well your resume matches its keywords…"></textarea>
+      </div>
+      <p id="jd-hint" class="muted small-inline">Paste a job description above to see your keyword match.</p>
+      <div id="jd-results" hidden>
+        <div class="jd-block"><dt>Matched keywords</dt><ul id="jd-matched" class="jd-chips"></ul></div>
+        <div class="jd-block"><dt>Possibly missing</dt><ul id="jd-missing" class="jd-chips"></ul></div>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="cover" data-step="7">
+      <h2 class="panel-title">✉️ Cover Letter</h2>
+      <div class="grid-2">
+        <div class="field"><label>Company</label><input id="cl-company" placeholder="Acme Corp"></div>
+        <div class="field"><label>Recipient (optional)</label><input id="cl-recipient" placeholder="Hiring Manager"></div>
+      </div>
+      <div class="field"><label>Greeting</label><input id="cl-greeting" placeholder="Dear Hiring Manager,"></div>
+      <div class="field"><label>Body <small>(separate paragraphs with a blank line)</small></label>
+        <textarea id="cl-body" rows="8" placeholder="I'm excited to apply for the Senior Engineer role at Acme Corp…"></textarea>
+      </div>
+      <div class="field"><label>Closing</label><input id="cl-closing" placeholder="Sincerely,"></div>
+    </div>
 
     <p class="autosave-note" id="save-status">✓ Everything you type is saved automatically in your browser.</p>
+
+    <div class="wizard-nav">
+      <button class="btn ghost" id="wizard-back">← Back</button>
+      <span class="wizard-progress-text" id="wizard-progress-text">Step 1 of 7</span>
+      <button class="btn primary" id="wizard-next">Continue →</button>
+    </div>
   </section>
 
   <!-- ===================== PREVIEW ===================== -->
