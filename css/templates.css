@@ -6,7 +6,7 @@
 */
 
 .sheet {
-  --accent: #2563eb;
+  --accent: #4f46e5;
   --r-ink: #1e293b;
   --r-muted: #64748b;
   --r-line: #e2e8f0;
@@ -61,6 +61,7 @@
 }
 .r-plainlist { margin: 0; padding-left: 16px; }
 .r-plainlist li { margin-bottom: 2px; }
+.r-skill-dots { margin-left: 5px; font-size: .8em; letter-spacing: 1px; color: var(--accent); opacity: .8; }
 
 .r-body { display: block; }
 
@@ -151,6 +152,148 @@
 
 /* two-column body for non-sidebar templates that opt in */
 .cols .r-body { display: grid; grid-template-columns: 1fr 58mm; gap: 0 10mm; }
+
+/* =========================================================
+   FAANG — clean, ATS-friendly single column (Deedy/Jake Ryan feel)
+========================================================= */
+.template-faang { padding: 12mm 14mm; font-size: 10pt; }
+.template-faang .r-header { text-align: center; margin-bottom: 8px; }
+.template-faang .r-name { font-size: 2em; font-weight: 700; letter-spacing: .01em; }
+.template-faang .r-title { color: var(--r-ink); font-size: 1em; font-weight: 500; margin-top: 1px; }
+.template-faang .r-contact { justify-content: center; color: var(--r-ink); font-size: .88em; gap: 3px 10px; }
+.template-faang .r-contact span::before { content: "•  "; color: var(--r-muted); margin-left: -4px; }
+.template-faang .r-contact span:first-child::before { content: ""; margin-left: 0; }
+.template-faang .r-h {
+  color: var(--r-ink); border-bottom: 1px solid var(--r-ink);
+  text-transform: uppercase; letter-spacing: .05em; font-size: .95em; padding-bottom: 1px;
+}
+.template-faang .r-section { margin-top: 10px; }
+.template-faang .r-entry { margin-bottom: 6px; }
+.template-faang .r-sub { color: var(--r-ink); font-style: normal; }
+.template-faang .r-chips { gap: 3px 8px; }
+.template-faang .r-chips li {
+  background: transparent; border: none; padding: 0; border-radius: 0;
+  font-size: 1em;
+}
+.template-faang .r-chips li:not(:last-child)::after { content: " •"; color: var(--r-muted); margin-left: 4px; }
+
+/* =========================================================
+   EXECUTIVE — traditional, gravitas, gold rule
+========================================================= */
+.template-executive { padding: 16mm 16mm; font-family: Georgia, "Times New Roman", serif; }
+.template-executive .r-header {
+  text-align: center; padding-bottom: 12px;
+  border-top: 3px double var(--accent); border-bottom: 3px double var(--accent);
+  padding-top: 12px; margin-bottom: 8px;
+}
+.template-executive .r-name { font-size: 2.4em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.template-executive .r-title { color: var(--r-muted); font-style: italic; margin-top: 3px; }
+.template-executive .r-contact { justify-content: center; margin-top: 6px; }
+.template-executive .r-h {
+  text-align: center; border-bottom: none; letter-spacing: .3em;
+  color: var(--r-ink); font-size: .95em;
+}
+.template-executive .r-h::after {
+  content: ""; display: block; width: 60px; height: 1px; background: var(--accent); margin: 4px auto 0;
+}
+.template-executive .r-chips { justify-content: center; }
+.template-executive .r-chips li { background: transparent; border: none; padding: 0 6px; border-right: 1px solid var(--r-muted); border-radius: 0; }
+.template-executive .r-chips li:last-child { border-right: none; }
+
+/* =========================================================
+   CREATIVE — accent header block on the right side
+========================================================= */
+.template-creative { padding: 0; }
+.template-creative .r-header {
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 50%, #ec4899));
+  color: #fff; padding: 14mm 15mm 10mm; position: relative;
+}
+.template-creative .r-name { font-size: 2.6em; font-weight: 800; }
+.template-creative .r-title { color: rgba(255,255,255,.92); font-weight: 500; }
+.template-creative .r-contact { color: rgba(255,255,255,.88); margin-top: 8px; }
+.template-creative > *:not(.r-header) { padding-left: 15mm; padding-right: 15mm; }
+.template-creative .r-body { padding-top: 8mm; padding-bottom: 8mm; }
+.template-creative .r-h { color: var(--accent); border-bottom: none; }
+.template-creative .r-h::before {
+  content: ""; display: inline-block; width: 20px; height: 3px; background: var(--accent);
+  margin-right: 8px; vertical-align: middle; border-radius: 2px;
+}
+.template-creative .r-chips li {
+  background: color-mix(in srgb, var(--accent) 15%, white);
+  border-color: transparent;
+}
+
+/* =========================================================
+   TECH — dark theme, developer/portfolio flavor
+========================================================= */
+.template-tech {
+  background: #0f172a; color: #e2e8f0;
+  --r-ink: #e2e8f0; --r-muted: #94a3b8; --r-line: #334155;
+  padding: 14mm 15mm;
+}
+.template-tech .r-name { color: #fff; }
+.template-tech .r-title { color: var(--accent); }
+.template-tech .r-h {
+  color: var(--accent); border-bottom: 1px dashed #334155;
+  font-family: "Courier New", ui-monospace, monospace;
+}
+.template-tech .r-h::before { content: "$ "; opacity: .6; }
+.template-tech .r-role { color: #fff; }
+.template-tech .r-chips li {
+  background: rgba(255,255,255,.06); border-color: #334155; color: #e2e8f0;
+  font-family: "Courier New", ui-monospace, monospace;
+}
+.template-tech .r-desc li::marker { color: var(--accent); }
+
+/* =========================================================
+   COMPACT — two-column, dense, ATS-safe main column
+========================================================= */
+.template-compact { padding: 12mm 14mm; }
+.template-compact .r-header { margin-bottom: 4px; }
+.template-compact .r-name { font-size: 1.9em; }
+.template-compact .r-body {
+  display: grid; grid-template-columns: 1fr 60mm; gap: 0 10mm; margin-top: 6px;
+}
+.template-compact .r-h { border-bottom: 1px solid var(--r-ink); color: var(--r-ink); font-size: .9em; }
+.template-compact .r-section { margin-top: 8px; }
+.template-compact .r-entry { margin-bottom: 6px; }
+
+/* =========================================================
+   ACADEMIC — CV-style, references-friendly
+========================================================= */
+.template-academic { padding: 16mm 18mm; font-family: Georgia, "Times New Roman", serif; }
+.template-academic .r-header { text-align: center; border-bottom: 1px solid var(--r-ink); padding-bottom: 8px; }
+.template-academic .r-name { font-weight: 600; font-size: 2em; }
+.template-academic .r-title { color: var(--r-muted); font-size: 1em; }
+.template-academic .r-contact { justify-content: center; }
+.template-academic .r-h {
+  border-bottom: none; color: var(--r-ink); font-variant: small-caps;
+  letter-spacing: .1em; font-size: 1.05em;
+}
+.template-academic .r-entry-top { display: block; }
+.template-academic .r-dates { display: block; margin-top: 2px; font-style: italic; }
+
+/* ---- Optional profile photo + QR code (rendered when toggled on) ---- */
+.r-header-extras {
+  float: right; margin-left: 8mm;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+}
+.r-photo {
+  width: 28mm; height: 28mm; border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+}
+.r-qr {
+  width: 20mm; height: 20mm; background: #fff; padding: 2mm;
+  border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+}
+.template-modern .r-photo, .template-bold .r-photo, .template-creative .r-photo {
+  border-color: rgba(255,255,255,.85);
+}
+.template-sidebar .r-side .r-header-extras {
+  float: none; display: flex; flex-direction: column; align-items: center; margin: 0 0 12px;
+}
+.template-sidebar .r-side .r-photo { width: 34mm; height: 34mm; }
 
 /* placeholder shown when the resume is empty */
 .r-empty {

@@ -4,36 +4,102 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ResumeForge — Free Resume Builder</title>
-<meta name="description" content="Free resume builder with professional templates. Live preview, autosave, and download as PDF or DOCX. No sign-up, no watermark.">
+<meta name="description" content="Free resume builder with 12 elegant templates including FAANG-friendly. Upload an existing resume to auto-fill, live preview, download as PDF or Word.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/templates.css">
+<script>
+  try {
+    var t = localStorage.getItem("resumeforge.theme");
+    if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) {
+      document.documentElement.dataset.theme = "dark";
+    }
+  } catch (_) {}
+</script>
 </head>
 <body>
 
+<div id="toast-host" class="toast-host" aria-live="polite"></div>
+
 <header class="topbar">
-  <div class="brand">📄 <strong>ResumeForge</strong> <span class="tag">free forever</span></div>
+  <div class="brand">
+    <span class="brand-mark">✦</span>
+    <strong>ResumeForge</strong>
+    <span class="tag">free forever</span>
+  </div>
+
   <div class="topbar-actions">
-    <button id="btn-import" class="btn ghost" title="Load a previously saved .json file">Import</button>
-    <button id="btn-export-json" class="btn ghost" title="Save your data as a .json file">Backup</button>
-    <button id="btn-clear" class="btn ghost danger" title="Erase all data">Clear</button>
-    <button id="btn-docx" class="btn secondary">⬇ DOCX</button>
-    <button id="btn-pdf" class="btn primary">⬇ PDF</button>
+    <div class="menu">
+      <button id="btn-resumes" class="btn ghost" title="Switch between saved resumes">
+        <span id="resume-current">My Resume</span> <span class="caret">▾</span>
+      </button>
+      <div id="resumes-dropdown" class="dropdown" hidden></div>
+    </div>
+
+    <button id="btn-undo" class="btn icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+    <button id="btn-redo" class="btn icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
+
+    <button id="btn-upload" class="btn ghost" title="Import a resume file (PDF, DOCX, RTF, TXT) or a ResumeForge backup (.json)">⬆ Import</button>
+
+    <div class="menu">
+      <button id="btn-versions" class="btn ghost" title="Save and restore named versions of this resume">🕒 Versions</button>
+      <div id="versions-dropdown" class="dropdown" hidden></div>
+    </div>
+
+    <div class="menu">
+      <button id="btn-more" class="btn icon" title="More options" aria-label="More options">⋯</button>
+      <div id="more-dropdown" class="dropdown" hidden>
+        <button class="dropdown-item" id="btn-share-link">🔗 Copy share link</button>
+        <button class="dropdown-item" id="btn-export-json">💾 Backup this resume (.json)</button>
+        <button class="dropdown-item" id="btn-export-encrypted">🔒 Encrypted backup (.json)…</button>
+        <div class="dropdown-sep"></div>
+        <button class="dropdown-item danger" id="btn-clear">🗑 Clear this resume</button>
+      </div>
+    </div>
+
+    <button id="btn-theme" class="btn icon" title="Toggle light/dark app theme" aria-label="Toggle light/dark theme">🌙</button>
+    <button id="btn-shortcuts" class="btn icon" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">⌨</button>
+
+    <div class="menu">
+      <button id="btn-download" class="btn primary" title="Download your resume">⬇ Download <span class="caret">▾</span></button>
+      <div id="download-dropdown" class="dropdown align-right" hidden>
+        <button class="dropdown-item" id="btn-pdf">📄 PDF</button>
+        <button class="dropdown-item" id="btn-docx">📝 Word (.docx)</button>
+      </div>
+    </div>
   </div>
 </header>
 
-<main class="workspace">
+<!-- ===================== WIZARD STEPPER ===================== -->
+<div class="wizard-stepper-bar">
+  <div class="wizard-stepper" id="wizard-stepper">
+    <button class="wizard-step-btn" data-goto-step="1"><span class="wizard-step-num">1</span><span class="wizard-step-label">Template</span></button>
+    <button class="wizard-step-btn" data-goto-step="2"><span class="wizard-step-num">2</span><span class="wizard-step-label">About You</span></button>
+    <button class="wizard-step-btn" data-goto-step="3"><span class="wizard-step-num">3</span><span class="wizard-step-label">Experience</span></button>
+    <button class="wizard-step-btn" data-goto-step="4"><span class="wizard-step-num">4</span><span class="wizard-step-label">Education</span></button>
+    <button class="wizard-step-btn" data-goto-step="5"><span class="wizard-step-num">5</span><span class="wizard-step-label">Skills</span></button>
+    <button class="wizard-step-btn" data-goto-step="6"><span class="wizard-step-num">6</span><span class="wizard-step-label">Extras</span></button>
+    <button class="wizard-step-btn" data-goto-step="7"><span class="wizard-step-num">7</span><span class="wizard-step-label">Finish</span></button>
+  </div>
+</div>
+
+<main class="workspace" id="workspace">
 
   <!-- ===================== EDITOR ===================== -->
   <section class="editor" id="editor">
 
-    <div class="panel" data-panel="template">
-      <h2 class="panel-title">🎨 Template &amp; Style</h2>
-      <div class="template-grid" id="template-grid"></div>
+    <div class="wizard-hero" data-step="1">
+      <h1>Choose a template to get started</h1>
+      <p>Pick a look — you can change it anytime. Every template supports the same content, so nothing is lost by switching later.</p>
+    </div>
+
+    <div class="panel" data-panel="template" data-step="1">
+      <div class="template-grid template-grid-hero" id="template-grid"></div>
+      <h3 class="panel-subhead">Style</h3>
       <div class="style-row">
-        <label>Accent color</label>
+        <label>Accent</label>
         <div class="swatches" id="swatches"></div>
-        <input type="color" id="accent-custom" title="Custom color" value="#2563eb">
+        <input type="color" id="accent-custom" title="Custom color" value="#4f46e5">
       </div>
       <div class="style-row">
         <label>Font</label>
@@ -42,17 +108,33 @@
           <option value="serif">Classic (Serif)</option>
           <option value="mixed">Mixed (Serif headings)</option>
         </select>
-        <label style="margin-left:12px">Size</label>
+        <label style="margin-left:auto">Size</label>
         <select id="size-select">
           <option value="small">Compact</option>
           <option value="normal" selected>Normal</option>
           <option value="large">Large</option>
         </select>
       </div>
+      <div class="style-row">
+        <label>Paper</label>
+        <select id="paper-select">
+          <option value="a4">A4</option>
+          <option value="letter">US Letter</option>
+        </select>
+        <label class="check-inline" style="margin-left:auto"><input type="checkbox" id="show-photo"> Photo</label>
+        <label id="photo-picker" hidden><input type="file" id="photo-file" accept="image/*" hidden><button type="button" class="btn ghost sm" id="btn-photo-choose">Choose…</button></label>
+        <button type="button" class="btn ghost sm" id="btn-photo-clear" aria-label="Remove photo" hidden>✕</button>
+      </div>
+      <div class="style-row">
+        <label class="check-inline"><input type="checkbox" id="show-qr"> QR code <small class="muted">(links to your website/LinkedIn)</small></label>
+      </div>
+      <div class="style-row">
+        <label class="check-inline"><input type="checkbox" id="auto-shrink"> Shrink to fit one page</label>
+      </div>
     </div>
 
-    <div class="panel" data-panel="personal">
-      <h2 class="panel-title">👤 Personal Info</h2>
+    <div class="panel" data-panel="personal" data-step="2">
+      <h2 class="panel-title">👤 About You</h2>
       <div class="grid-2">
         <div class="field"><label>Full name</label><input id="f-name" placeholder="Jane Doe"></div>
         <div class="field"><label>Job title</label><input id="f-title" placeholder="Senior Software Engineer"></div>
@@ -66,35 +148,25 @@
       </div>
     </div>
 
-    <div class="panel" data-panel="experience">
+    <div class="panel" data-panel="experience" data-step="3">
       <h2 class="panel-title">💼 Work Experience</h2>
       <div id="list-experience" class="entry-list"></div>
       <button class="btn add" data-add="experience">+ Add experience</button>
     </div>
 
-    <div class="panel" data-panel="education">
+    <div class="panel" data-panel="education" data-step="4">
       <h2 class="panel-title">🎓 Education</h2>
       <div id="list-education" class="entry-list"></div>
       <button class="btn add" data-add="education">+ Add education</button>
     </div>
 
-    <div class="panel" data-panel="projects">
-      <h2 class="panel-title">🚀 Projects</h2>
-      <div id="list-projects" class="entry-list"></div>
-      <button class="btn add" data-add="projects">+ Add project</button>
-    </div>
-
-    <div class="panel" data-panel="certifications">
-      <h2 class="panel-title">📜 Certifications</h2>
-      <div id="list-certifications" class="entry-list"></div>
-      <button class="btn add" data-add="certifications">+ Add certification</button>
-    </div>
-
-    <div class="panel" data-panel="skills">
+    <div class="panel" data-panel="skills" data-step="5">
       <h2 class="panel-title">🛠 Skills &amp; Languages</h2>
       <div class="field"><label>Skills <small>(comma separated)</small></label>
         <textarea id="f-skills" rows="2" placeholder="JavaScript, React, Node.js, SQL, Git"></textarea>
       </div>
+      <label class="check-inline" style="margin-bottom:10px"><input type="checkbox" id="show-skill-levels"> Show proficiency levels</label>
+      <div id="skill-levels-list" class="skill-levels-list" hidden></div>
       <div class="field"><label>Languages <small>(comma separated)</small></label>
         <input id="f-languages" placeholder="English (Native), Spanish (Fluent)">
       </div>
@@ -103,19 +175,106 @@
       </div>
     </div>
 
+    <div class="wizard-hero wizard-hero-sm" data-step="6">
+      <h1>Optional extras</h1>
+      <p>Projects, certifications, extra sections, and section order — add whatever's relevant and skip the rest.</p>
+    </div>
+
+    <div class="panel" data-panel="projects" data-step="6">
+      <h2 class="panel-title">🚀 Projects</h2>
+      <div id="list-projects" class="entry-list"></div>
+      <button class="btn add" data-add="projects">+ Add project</button>
+    </div>
+
+    <div class="panel" data-panel="certifications" data-step="6">
+      <h2 class="panel-title">📜 Certifications</h2>
+      <div id="list-certifications" class="entry-list"></div>
+      <button class="btn add" data-add="certifications">+ Add certification</button>
+    </div>
+
+    <div id="custom-sections-host" data-step="6"></div>
+
+    <div class="panel" data-panel="layout" data-step="6">
+      <h2 class="panel-title">📐 Layout <small class="muted">reorder &amp; show/hide sections</small></h2>
+      <div id="layout-list" class="layout-list"></div>
+      <div class="layout-add-row">
+        <button class="btn add" id="btn-add-custom-section">+ Add custom section</button>
+        <button class="btn add" id="btn-add-references">+ Add References</button>
+      </div>
+    </div>
+
+    <div class="wizard-hero wizard-hero-sm" data-step="7">
+      <h1>Your resume is ready to shine</h1>
+      <p>Check your score, tailor it to a job posting, then download.</p>
+    </div>
+
+    <div class="finish-score-row" data-step="7">
+      <div class="finish-score-card">
+        <span id="ats-score" class="score-ring big">—</span>
+        <div class="finish-score-label">ATS Score</div>
+      </div>
+      <div class="finish-score-card">
+        <span id="jd-score" class="score-ring big">—</span>
+        <div class="finish-score-label">Job Match</div>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="ats" data-step="7">
+      <h2 class="panel-title">✅ ATS check</h2>
+      <p id="ats-experience" class="ats-experience" hidden></p>
+      <ul id="ats-list" class="ats-list"></ul>
+      <div id="ats-tips" class="ats-tips" hidden></div>
+    </div>
+
+    <div class="panel" data-panel="jobmatch" data-step="7">
+      <h2 class="panel-title">🎯 Job Match</h2>
+      <div class="field"><label>Paste a job description</label>
+        <textarea id="jd-text" rows="4" placeholder="Paste the job posting here to see how well your resume matches its keywords…"></textarea>
+      </div>
+      <p id="jd-hint" class="muted small-inline">Paste a job description above to see your keyword match.</p>
+      <div id="jd-results" hidden>
+        <div class="jd-block"><dt>Matched keywords</dt><ul id="jd-matched" class="jd-chips"></ul></div>
+        <div class="jd-block"><dt>Possibly missing</dt><ul id="jd-missing" class="jd-chips"></ul></div>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="cover" data-step="7">
+      <h2 class="panel-title">✉️ Cover Letter</h2>
+      <div class="grid-2">
+        <div class="field"><label>Company</label><input id="cl-company" placeholder="Acme Corp"></div>
+        <div class="field"><label>Recipient (optional)</label><input id="cl-recipient" placeholder="Hiring Manager"></div>
+      </div>
+      <div class="field"><label>Greeting</label><input id="cl-greeting" placeholder="Dear Hiring Manager,"></div>
+      <div class="field"><label>Body <small>(separate paragraphs with a blank line)</small></label>
+        <textarea id="cl-body" rows="8" placeholder="I'm excited to apply for the Senior Engineer role at Acme Corp…"></textarea>
+      </div>
+      <div class="field"><label>Closing</label><input id="cl-closing" placeholder="Sincerely,"></div>
+    </div>
+
     <p class="autosave-note" id="save-status">✓ Everything you type is saved automatically in your browser.</p>
+
+    <div class="wizard-nav">
+      <button class="btn ghost" id="wizard-back">← Back</button>
+      <span class="wizard-progress-text" id="wizard-progress-text">Step 1 of 7</span>
+      <button class="btn primary" id="wizard-next">Continue →</button>
+    </div>
   </section>
 
   <!-- ===================== PREVIEW ===================== -->
   <section class="preview-pane">
     <div class="preview-toolbar">
+      <div class="preview-tabs">
+        <button class="preview-tab active" id="tab-resume">Resume</button>
+        <button class="preview-tab" id="tab-cover">Cover Letter</button>
+      </div>
       <span id="preview-template-name">Template: Modern</span>
       <div>
-        <button class="btn ghost" id="btn-zoom-out">−</button>
+        <button class="btn ghost sm" id="btn-zoom-out" aria-label="Zoom out">−</button>
         <span id="zoom-label">100%</span>
-        <button class="btn ghost" id="btn-zoom-in">+</button>
+        <button class="btn ghost sm" id="btn-zoom-in" aria-label="Zoom in">+</button>
       </div>
     </div>
+    <p id="page-warning" class="page-warning" hidden></p>
     <div class="preview-scroll">
       <div id="resume-sheet" class="sheet template-modern">
         <!-- rendered by app.js -->
@@ -125,9 +284,134 @@
 
 </main>
 
-<input type="file" id="import-file" accept="application/json" hidden>
+<input type="file" id="upload-file" accept=".pdf,.docx,.rtf,.txt,.json" hidden>
 
+<!-- Import modal -->
+<div id="upload-modal" class="modal" hidden>
+  <div class="modal-card modal-card-wide">
+    <div class="modal-head">
+      <strong>⬆ Import a resume</strong>
+      <button class="btn icon" id="btn-upload-close" aria-label="Close">✕</button>
+    </div>
+    <div id="upload-body" class="modal-body">
+      <div class="drop-zone" id="drop-zone">
+        <div class="drop-icon">📥</div>
+        <p><strong>Drop a file here</strong>, or <a href="#" id="btn-pick-file">choose a file</a></p>
+        <p class="muted">PDF, DOCX, RTF, or TXT resumes are parsed and pre-filled.
+          A ResumeForge <strong>.json</strong> backup is restored as-is. Everything happens in your browser — nothing is uploaded.</p>
+      </div>
+    </div>
+    <div id="upload-progress" class="modal-body" hidden>
+      <p>⏳ Reading your file…</p>
+    </div>
+    <div id="upload-review" class="modal-body" hidden>
+      <p class="review-lead" id="upload-review-lead">Here's what we found:</p>
+      <div id="upload-review-summary" class="review-summary"></div>
+      <details id="upload-review-rawwrap" class="review-raw">
+        <summary>Raw extracted text</summary>
+        <pre id="upload-review-raw"></pre>
+      </details>
+      <p class="muted small">Parsing isn't perfect — you'll be able to review and tidy every field after importing.</p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-review-cancel">Cancel</button>
+        <button class="btn primary" id="btn-review-apply">Import as new resume</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Template preview modal -->
+<div id="template-preview-modal" class="modal" hidden>
+  <div class="modal-card modal-card-wide">
+    <div class="modal-head">
+      <strong id="template-preview-name">Preview</strong>
+      <button class="btn icon" id="btn-template-preview-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body template-preview-body">
+      <div class="template-preview-frame">
+        <div id="template-preview-sheet" class="sheet template-modern"></div>
+      </div>
+      <p class="muted small" id="template-preview-note"></p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-template-preview-cancel">Close</button>
+        <button class="btn primary" id="btn-template-preview-use">Use this template</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Compare modal -->
+<div id="compare-modal" class="modal" hidden>
+  <div class="modal-card modal-card-xwide">
+    <div class="modal-head">
+      <strong>⚖ Compare resumes</strong>
+      <button class="btn icon" id="btn-compare-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="compare-pickers">
+        <select id="compare-select-a"></select>
+        <span class="muted">vs</span>
+        <select id="compare-select-b"></select>
+      </div>
+      <div class="compare-frames">
+        <div class="template-preview-frame"><div id="compare-sheet-a" class="sheet template-modern"></div></div>
+        <div class="template-preview-frame"><div id="compare-sheet-b" class="sheet template-modern"></div></div>
+      </div>
+      <div id="compare-diff" class="review-summary"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Keyboard shortcuts modal -->
+<div id="shortcuts-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong>⌨ Keyboard shortcuts</strong>
+      <button class="btn icon" id="btn-shortcuts-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <ul class="shortcuts-list">
+        <li><kbd>Ctrl</kbd>+<kbd>Z</kbd><span>Undo</span></li>
+        <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd><span>Redo</span></li>
+        <li><kbd>Esc</kbd><span>Close any open menu or dialog</span></li>
+        <li><kbd>?</kbd><span>Show this help</span></li>
+        <li><span class="shortcuts-note">🔍</span><span>Click a template's magnifier to preview it full-size before switching</span></li>
+        <li><span class="shortcuts-note">⠿</span><span>Drag any handle to reorder entries or sections</span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- Photo crop modal -->
+<div id="photo-crop-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong>🖼 Position your photo</strong>
+      <button class="btn icon" id="btn-crop-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body crop-body">
+      <div id="crop-viewport" class="crop-viewport">
+        <img id="crop-img" alt="" draggable="false">
+      </div>
+      <div class="style-row">
+        <label>Zoom</label>
+        <input type="range" id="crop-zoom" min="1" max="3" step="0.02" value="1">
+      </div>
+      <p class="muted small">Drag to reposition, use the slider to zoom. This is what will appear in your resume.</p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-crop-cancel">Cancel</button>
+        <button class="btn primary" id="btn-crop-save">Save photo</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/pdf.min.js" defer></script>
+<script src="vendor/mammoth.browser.min.js" defer></script>
 <script src="vendor/docx.umd.js" defer></script>
+<script src="vendor/lz-string.min.js" defer></script>
+<script src="vendor/qrcode.js" defer></script>
+<script src="js/resume-parser.js" defer></script>
 <script src="js/docx-export.js" defer></script>
 <script src="js/app.js" defer></script>
 </body>
